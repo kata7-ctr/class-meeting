@@ -74,6 +74,14 @@ button.chip{cursor:pointer}
 .pausebar{display:none;align-items:center;gap:8px;background:#ffe0e0;color:#a12a2a;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-weight:700;font-size:16px}
 .pausebar.on{display:flex}
 .pausebar button{margin-left:auto;background:#a12a2a;color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;font-size:15px}
+.warnbar{display:none;align-items:center;gap:8px;background:#fff0c7;color:#8a4b00;border:2px solid #ffb020;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-weight:700;font-size:16px}
+.warnbar.on{display:flex}
+.wbtn{background:none;color:#d68100;font-size:13px;padding:4px 6px;font-weight:700}
+.wbtn.active{background:#fff0c7;border-radius:8px;color:#8a4b00}
+.wtag{background:#ffb020;color:#fff;border-radius:999px;padding:2px 8px;font-size:12px;font-weight:700}
+.warn-modal{text-align:center}
+.warn-modal .big{font-size:64px}
+.warn-modal .cd{font-family:"Jua",sans-serif;font-size:44px;color:#d68100;margin:6px 0}
 .tbtn.locked{background:#c0392b;color:#fff}
 .stage{display:flex;gap:0;border-radius:12px;overflow:hidden;border:2px solid #3b2f00}
 .stage span{background:#3b2f00;color:var(--moon);padding:8px 10px;font-weight:700;font-size:14px;white-space:nowrap}
@@ -236,6 +244,7 @@ button.chip{cursor:pointer}
       </div>
     </div>
     <div class="closedbar" id="closedBar">🌙 이 회의는 끝났어요. <span class="spacer"></span><button id="viewResultBtn">📋 결과 보기</button></div>
+    <div class="warnbar" id="warnBar"></div>
     <div class="pausebar" id="pauseBar"><span id="pauseMsg"></span><button id="unpauseBtn" style="display:none">💬 모두 풀기</button></div>
     <div class="tabs">
       <button class="on" data-tab="chat">💬 채팅</button>
@@ -337,6 +346,18 @@ button.chip{cursor:pointer}
   </div>
 </div>
 
+<!-- 경고 -->
+<div class="overlay" id="warnModal">
+  <div class="modal warn-modal">
+    <div class="big">⚠️</div>
+    <h2 class="jua">선생님께 경고를 받았어요</h2>
+    <p>친구들과 즐겁게 회의할 수 있도록<br>바르고 고운 말로 의견을 나눠 주세요.</p>
+    <div class="cd" id="warnCd">2:00</div>
+    <p>동안 채팅을 쓸 수 없어요. (👍👎와 투표는 할 수 있어요)</p>
+    <div class="mbtns" style="justify-content:center"><button class="mbtn go" data-close="warnModal">알겠어요</button></div>
+  </div>
+</div>
+
 <!-- QR -->
 <div class="overlay" id="qrModal">
   <div class="modal" style="text-align:center">
@@ -411,8 +432,10 @@ async function firebaseBackend(){
   await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-database-compat.js`);
   firebase.initializeApp(CFG.firebase);
   const root = firebase.database().ref("classes/" + CLASS);
+  let off = 0; firebase.database().ref(".info/serverTimeOffset").on("value", s => { off = s.val() || 0; });
   return {
     mode: "live",
+    offset(){ return off; },
     watch(p, cb){
       const r = p ? root.child(p) : root;
       const h = r.on("value", s => cb(s.val()), err => { console.error(err); toast("연결 오류: Firebase 규칙을 확인해 주세요"); });
@@ -448,12 +471,13 @@ function localBackend(){
     set(p, v){ setPath(p, v); commit(); return Promise.resolve(); },
     update(obj){ for (const k in obj) setPath(k, obj[k]); commit(); return Promise.resolve(); },
     push(p, v){ const k = "k" + Date.now().toString(36) + Math.random().toString(36).slice(2,6); setPath(p+"/"+k, v); commit(); return k; },
-    now(){ return Date.now(); }
+    now(){ return Date.now(); },
+    offset(){ return 0; }
   };
 }
 
 // ---------- 상태 ----------
-const S = { loaded:false, current:null, meetings:{}, roomMid:null, msgs:{}, reactions:{}, picks:{}, prevStatus:null, dismissed:null };
+const S = { loaded:false, current:null, meetings:{}, roomMid:null, msgs:{}, reactions:{}, picks:{}, warnings:{}, prevStatus:null, dismissed:null };
 let backend = null, roomUnsubs = [], lastSend = 0, justSent = false, resultMid = null;
 const nodes = new Map();
 
@@ -477,16 +501,64 @@ const MODE_MSG = {
   lock: "🔒 선생님이 잠시 모두 잠갔어요. 선생님 말씀에 집중해 주세요!"
 };
 
+// ---------- 경고 ----------
+const WARN_MS = 2 * 60 * 1000;
+const serverNow = () => Date.now() + (backend && backend.offset ? backend.offset() : 0);
+const fmtLeft = ms => { const t = Math.ceil(ms / 1000); return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0"); };
+function warnLeftFor(u, name){
+  let left = 0;
+  for (const k in S.warnings){
+    const w = S.warnings[k]; if (!w || typeof w.at !== "number") continue;
+    if (k === u || (name && w.name === name)) left = Math.max(left, w.at + (typeof w.dur === "number" ? w.dur : WARN_MS) - serverNow());
+  }
+  return left;
+}
+const myWarnLeft = () => isTeacher ? 0 : warnLeftFor(uid, myName);
+function renderWarn(){
+  const m = roomM(); if (!m || !S.roomMid) return;
+  const closed = m.status !== "open", md = modeOf(m), paused = !closed && md !== "all";
+  const left = closed ? 0 : myWarnLeft();
+  // 학생: 경고 안내
+  const bar = $("#warnBar");
+  bar.classList.toggle("on", left > 0);
+  if (left > 0){
+    bar.textContent = `⚠️ 선생님께 경고를 받아서 ${fmtLeft(left)} 동안 채팅을 쓸 수 없어요. 바르고 고운 말을 써 주세요!`;
+    $("#warnCd").textContent = fmtLeft(left);
+    const key = Object.entries(S.warnings).filter(([k,w]) => w && (k === uid || w.name === myName)).map(([,w]) => w.at).sort().pop();
+    if (key && S.seenWarn !== key){ S.seenWarn = key; openM("warnModal"); }
+  } else closeM("warnModal");
+  // 입력창
+  const ready = !!myName && !closed && !paused && left <= 0;
+  $("#msgInput").disabled = !ready; $("#sendBtn").disabled = !ready;
+  $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙"
+    : left > 0 ? `⚠️ 경고 · ${fmtLeft(left)} 뒤에 쓸 수 있어요`
+    : paused ? (md === "react" ? "👍 지금은 좋아요·싫어요만 누를 수 있어요" : md === "time" ? "🗳️ 지금은 투표만 할 수 있어요" : "🔒 지금은 잠겨 있어요")
+    : (myName ? "내 의견을 적어 보세요" : "이름을 먼저 입력해 주세요");
+  // 선생님: 메시지별 경고 버튼
+  nodes.forEach((el, id) => {
+    const x = S.msgs[id]; const wb = el.querySelector(".wbtn"), tag = el.querySelector(".wtag");
+    const show = isTeacher && !closed && x && x.uid !== uid;
+    const wl = x ? warnLeftFor(x.uid, x.name) : 0;
+    wb.style.display = show ? "" : "none";
+    wb.classList.toggle("active", wl > 0);
+    wb.textContent = wl > 0 ? `⏱️ ${fmtLeft(wl)} · 경고 풀기` : "⚠️ 경고";
+    tag.style.display = isTeacher && wl > 0 ? "" : "none";
+    if (wl > 0){ const w = S.warnings[x.uid]; tag.textContent = `⚠️ 경고 ${w && w.count ? w.count + "회" : ""}`; }
+  });
+}
+setInterval(() => { if (S.roomMid) renderWarn(); }, 1000);
+
 // ---------- 화면 전환 ----------
 function showView(v){ $("#lobby").classList.toggle("on", v === "lobby"); $("#room").classList.toggle("on", v === "room"); }
 function enterRoom(mid){
   roomUnsubs.forEach(f => f()); roomUnsubs = [];
   nodes.forEach(el => el.remove()); nodes.clear();
-  S.roomMid = mid; S.msgs = {}; S.reactions = {}; S.picks = {};
+  S.roomMid = mid; S.msgs = {}; S.reactions = {}; S.picks = {}; S.warnings = {}; S.seenWarn = null;
   S.prevStatus = (meeting(mid) || {}).status || null;
   roomUnsubs.push(backend.watch("msgs/"+mid, v => { S.msgs = v || {}; renderRoom(); }));
   roomUnsubs.push(backend.watch("reactions/"+mid, v => { S.reactions = v || {}; renderRoom(); }));
   roomUnsubs.push(backend.watch("picks/"+mid, v => { S.picks = v || {}; renderRoom(); }));
+  roomUnsubs.push(backend.watch("warnings/"+mid, v => { S.warnings = v || {}; renderRoom(); }));
   showView("room");
   const m = meeting(mid);
   if (m && m.status === "open" && !myName){ $("#nameInput").value = ""; $("#joinErr").textContent = ""; openM("joinModal"); setTimeout(()=>$("#nameInput").focus(), 60); }
@@ -561,9 +633,10 @@ function myPicks(id){ const t = (S.picks[id] || {})[uid] || {}; return Object.ke
 function makeMsg(m){
   const el = document.createElement("div");
   el.className = "msg" + (m.uid === uid ? " mine" : ""); el.dataset.id = m.id;
-  el.innerHTML = `<div class="who"><span class="nm"></span><span class="badge" style="display:none"></span></div><div class="bubble"></div>
+  el.innerHTML = `<div class="who"><span class="nm"></span><span class="wtag" style="display:none"></span><span class="badge" style="display:none"></span></div><div class="bubble"></div>
     <div class="acts"><button class="rbtn like" data-act="like">👍 <b class="lc">0</b></button>
     <button class="rbtn dislike" data-act="dislike">👎 <b class="dc">0</b></button>
+    <button class="wbtn" data-act="warn" style="display:none">⚠️ 경고</button>
     <button class="del" data-act="del" style="display:none">삭제</button></div>`;
   el.querySelector(".nm").textContent = m.name; el.querySelector(".bubble").textContent = m.text;
   return el;
@@ -614,10 +687,7 @@ function renderRoom(){
     return `<div class="ritem r${i+1}"><div class="rhead">${i<3?`<span class="medal">${MEDALS[i]}</span>`:`<span class="rnum">${i+1}</span>`}
       <div class="rtext">${esc(x.text)}</div><div class="rscore">👍${x.likes} 👎${x.dislikes}</div></div>${optHTML}</div>`;
   }).join("");
-  // 입력창
-  const ready = !!myName && !closed && !paused;
-  $("#msgInput").disabled = !ready; $("#sendBtn").disabled = !ready;
-  $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙" : paused ? (md === "react" ? "👍 지금은 좋아요·싫어요만 누를 수 있어요" : md === "time" ? "🗳️ 지금은 투표만 할 수 있어요" : "🔒 지금은 잠겨 있어요") : (myName ? "내 의견을 적어 보세요" : "이름을 먼저 입력해 주세요");
+  renderWarn();
   // 종료 순간
   if (closed && S.prevStatus === "open"){ resultFromArchive = false; fillResult(S.roomMid, false); openM("resultModal"); confetti(); }
   S.prevStatus = m.status;
@@ -628,6 +698,17 @@ $("#chat").addEventListener("click", e => {
   const m = roomM(); if (!m) return;
   const id = b.closest(".msg").dataset.id, x = computed().msgs.find(v => v.id === id); if (!x) return;
   const mid = S.roomMid;
+  if (b.dataset.act === "warn"){
+    if (!isTeacher || m.status !== "open") return;
+    const prev = S.warnings[x.uid] || {}, wl = warnLeftFor(x.uid, x.name);
+    if (wl > 0){
+      if (!confirm(`'${x.name}' 학생의 경고를 지금 풀어 줄까요?`)) return;
+      backend.update({ [`warnings/${mid}/${x.uid}/dur`]: 0 }); toast("경고를 풀었어요"); return;
+    }
+    if (!confirm(`'${x.name}' 학생에게 경고를 줄까요?\n2분 동안 채팅을 쓸 수 없어요.${prev.count ? `\n(이번 회의에서 ${prev.count + 1}번째 경고)` : ""}`)) return;
+    backend.set(`warnings/${mid}/${x.uid}`, { name: x.name, at: backend.now(), dur: WARN_MS, count: (prev.count || 0) + 1 });
+    toast(`⚠️ ${x.name} 학생에게 2분 경고를 줬어요`); return;
+  }
   if (b.dataset.act === "del"){
     if (!isTeacher || !confirm("이 메시지를 삭제할까요?")) return;
     backend.update({ [`msgs/${mid}/${id}`]: null, [`reactions/${mid}/${id}`]: null, [`picks/${mid}/${id}`]: null }); return;
@@ -653,6 +734,7 @@ $("#rank").addEventListener("click", e => {
 $("#composer").addEventListener("submit", e => {
   e.preventDefault(); const m = roomM(); if (!m || m.status !== "open" || !myName) return;
   if (!can(m, "chat")){ toast("지금은 채팅을 쓸 수 없어요"); return; }
+  if (myWarnLeft() > 0){ toast("경고를 받아서 아직 채팅을 쓸 수 없어요"); return; }
   const inp = $("#msgInput"), text = inp.value.trim().replace(/\s+/g," ").slice(0,60); if (!text) return;
   if (Date.now() - lastSend < 2500){ toast("조금만 천천히 보내 주세요 🙂"); return; }
   lastSend = Date.now(); justSent = true;
@@ -715,7 +797,7 @@ $("#resBtns").addEventListener("click", e => {
   }
   if (b.dataset.r === "delete"){
     if (!confirm(`'${m.topic}' 회의 기록을 채팅까지 모두 지울까요? 되돌릴 수 없어요.`)) return;
-    const up = { [`meetings/${mid}`]: null, [`msgs/${mid}`]: null, [`reactions/${mid}`]: null, [`picks/${mid}`]: null };
+    const up = { [`meetings/${mid}`]: null, [`msgs/${mid}`]: null, [`reactions/${mid}`]: null, [`picks/${mid}`]: null, [`warnings/${mid}`]: null };
     if (S.current === mid) up.current = null;
     backend.update(up); closeM("resultModal"); toast("기록을 지웠어요");
   }
@@ -749,7 +831,7 @@ $("#teacherBar").addEventListener("click", e => {
   if (t === "resetRoom"){
     const m = roomM(), mid = S.roomMid; if (!m || !mid) return;
     if (!confirm(`'${m.topic}' 회의의 채팅, 👍👎, 시간 투표를 모두 지우고 처음부터 다시 할까요?\n(주제는 그대로 남아요. 되돌릴 수 없어요.)`)) return;
-    backend.update({ [`msgs/${mid}`]: null, [`reactions/${mid}`]: null, [`picks/${mid}`]: null });
+    backend.update({ [`msgs/${mid}`]: null, [`reactions/${mid}`]: null, [`picks/${mid}`]: null, [`warnings/${mid}`]: null });
     toast("🧹 깨끗하게 지웠어요. 처음부터 다시 시작해요!");
   }
   if (t === "resetAll"){
