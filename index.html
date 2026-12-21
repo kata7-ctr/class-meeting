@@ -105,6 +105,8 @@ button.chip{cursor:pointer}
 .who{font-size:13px;color:var(--muted);margin:0 6px 3px;display:flex;gap:6px;align-items:center}
 .bubble{background:#eef0ff;border-radius:18px 18px 18px 6px;padding:10px 14px;font-size:17px;line-height:1.45;word-break:break-word;white-space:pre-wrap}
 .mine .bubble{background:#ffe7ef;border-radius:18px 18px 6px 18px}
+.msg.tmsg .bubble{background:#fff1c2;border:2px solid var(--moon);font-weight:700}
+.msg.tmsg .acts .rbtn{display:none}
 .msg.ranked .bubble{box-shadow:0 0 0 2px var(--moon)}
 .acts{display:flex;gap:6px;margin-top:5px;align-items:center}
 .rbtn{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:5px 11px;font-size:15px;display:flex;gap:5px;align-items:center;color:var(--ink);min-height:36px}
@@ -377,6 +379,7 @@ button.chip{cursor:pointer}
 
 <script>
 (() => {
+const APP_VERSION = 7; // 새로 올릴 때마다 숫자를 올리면 학생 화면이 자동으로 새로고침돼요
 const CFG = Object.assign({ className:"우리 반", classId:"myclass", teacherPin:"1234", firebase:null }, window.CLASS_CONFIG || {});
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -528,16 +531,17 @@ function renderWarn(){
     if (key && S.seenWarn !== key){ S.seenWarn = key; openM("warnModal"); }
   } else closeM("warnModal");
   // 입력창
-  const ready = !!myName && !closed && !paused && left <= 0;
+  const ready = !!myName && !closed && (!paused || isTeacher) && left <= 0;
   $("#msgInput").disabled = !ready; $("#sendBtn").disabled = !ready;
   $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙"
     : left > 0 ? `⚠️ 경고 · ${fmtLeft(left)} 뒤에 쓸 수 있어요`
+    : paused && isTeacher ? "👩‍🏫 학생 채팅 잠금 중 · 선생님은 쓸 수 있어요"
     : paused ? (md === "react" ? "👍 지금은 좋아요·싫어요만 누를 수 있어요" : md === "time" ? "🗳️ 지금은 투표만 할 수 있어요" : "🔒 지금은 잠겨 있어요")
     : (myName ? "내 의견을 적어 보세요" : "이름을 먼저 입력해 주세요");
   // 선생님: 메시지별 경고 버튼
   nodes.forEach((el, id) => {
     const x = S.msgs[id]; const wb = el.querySelector(".wbtn"), tag = el.querySelector(".wtag");
-    const show = isTeacher && !closed && x && x.uid !== uid;
+    const show = isTeacher && !closed && x && x.uid !== uid && x.teacher !== true;
     const wl = x ? warnLeftFor(x.uid, x.name) : 0;
     wb.style.display = show ? "" : "none";
     wb.classList.toggle("active", wl > 0);
@@ -615,14 +619,14 @@ $("#lobby").addEventListener("click", e => {
 // ---------- 회의방 계산 ----------
 function computed(){
   const msgs = Object.entries(S.msgs || {}).filter(([,m]) => m && typeof m.text === "string")
-    .map(([id,m]) => ({ id, text:m.text, name:m.name || "익명", uid:m.uid }))
+    .map(([id,m]) => ({ id, text:m.text, name:m.name || "익명", uid:m.uid, teacher: m.teacher === true }))
     .sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   msgs.forEach(m => {
     const r = S.reactions[m.id] || {}; m.likes = 0; m.dislikes = 0;
     for (const k in r){ if (r[k] === 1) m.likes++; else if (r[k] === -1) m.dislikes++; }
     m.my = r[uid] || 0; m.score = m.likes - m.dislikes;
   });
-  const ranked = msgs.filter(m => m.likes > 0 && m.score > 0)
+  const ranked = msgs.filter(m => !m.teacher && m.likes > 0 && m.score > 0)
     .sort((a,b) => b.score - a.score || b.likes - a.likes || (a.id < b.id ? -1 : 1)).slice(0,5);
   return { msgs, ranked };
 }
@@ -632,13 +636,13 @@ function myPicks(id){ const t = (S.picks[id] || {})[uid] || {}; return Object.ke
 // ---------- 회의방 렌더 ----------
 function makeMsg(m){
   const el = document.createElement("div");
-  el.className = "msg" + (m.uid === uid ? " mine" : ""); el.dataset.id = m.id;
+  el.className = "msg" + (m.uid === uid ? " mine" : "") + (m.teacher ? " tmsg" : ""); el.dataset.id = m.id;
   el.innerHTML = `<div class="who"><span class="nm"></span><span class="wtag" style="display:none"></span><span class="badge" style="display:none"></span></div><div class="bubble"></div>
     <div class="acts"><button class="rbtn like" data-act="like">👍 <b class="lc">0</b></button>
     <button class="rbtn dislike" data-act="dislike">👎 <b class="dc">0</b></button>
     <button class="wbtn" data-act="warn" style="display:none">⚠️ 경고</button>
     <button class="del" data-act="del" style="display:none">삭제</button></div>`;
-  el.querySelector(".nm").textContent = m.name; el.querySelector(".bubble").textContent = m.text;
+  el.querySelector(".nm").textContent = m.teacher ? "👩‍🏫 선생님" : m.name; el.querySelector(".bubble").textContent = m.text;
   return el;
 }
 function renderRoom(){
@@ -715,6 +719,7 @@ $("#chat").addEventListener("click", e => {
   }
   if (m.status !== "open") return;
   if (!can(m, "react")){ toast("지금은 좋아요·싫어요를 누를 수 없어요"); return; }
+  if (x.teacher) return;
   if (x.uid === uid){ toast("내 의견에는 투표할 수 없어요"); return; }
   if (!myName){ openM("joinModal"); return; }
   const val = b.dataset.act === "like" ? 1 : -1;
@@ -733,12 +738,13 @@ $("#rank").addEventListener("click", e => {
 });
 $("#composer").addEventListener("submit", e => {
   e.preventDefault(); const m = roomM(); if (!m || m.status !== "open" || !myName) return;
-  if (!can(m, "chat")){ toast("지금은 채팅을 쓸 수 없어요"); return; }
+  if (!isTeacher && !can(m, "chat")){ toast("지금은 채팅을 쓸 수 없어요"); return; }
   if (myWarnLeft() > 0){ toast("경고를 받아서 아직 채팅을 쓸 수 없어요"); return; }
   const inp = $("#msgInput"), text = inp.value.trim().replace(/\s+/g," ").slice(0,60); if (!text) return;
   if (Date.now() - lastSend < 2500){ toast("조금만 천천히 보내 주세요 🙂"); return; }
   lastSend = Date.now(); justSent = true;
-  backend.push("msgs/"+S.roomMid, { uid, name: myName, text, ts: backend.now() });
+  const msg = { uid, name: myName, text, ts: backend.now() }; if (isTeacher) msg.teacher = true;
+  backend.push("msgs/"+S.roomMid, msg);
   inp.value = ""; inp.focus();
 });
 $("#homeBtn").addEventListener("click", leaveRoom);
@@ -846,13 +852,13 @@ $("#teacherBar").addEventListener("click", e => {
 $("#teacherBtn").addEventListener("click", () => { $("#pinInput").value=""; $("#pinErr").textContent=""; openM("pinModal"); setTimeout(()=>$("#pinInput").focus(),60); });
 $("#pinForm").addEventListener("submit", e => {
   e.preventDefault();
-  if ($("#pinInput").value === String(CFG.teacherPin)){ isTeacher = true; store.set("cm-teacher-"+CLASS,"1"); closeM("pinModal"); toast("선생님 메뉴가 열렸어요"); renderTeacherBar(); renderLobby(); renderRoom(); }
+  if ($("#pinInput").value === String(CFG.teacherPin)){ isTeacher = true; store.set("cm-teacher-"+CLASS,"1"); if (backend && (S.appVer || 0) < APP_VERSION) backend.set("appVersion", APP_VERSION); closeM("pinModal"); toast("선생님 메뉴가 열렸어요"); renderTeacherBar(); renderLobby(); renderRoom(); }
   else $("#pinErr").textContent = "비밀번호가 맞지 않아요.";
 });
 
 function setMode(md){
   const mid = S.roomMid; if (!isTeacher || !mid || !roomM()) return;
-  backend.update({ [`meetings/${mid}/mode`]: md === "all" ? null : md, [`meetings/${mid}/paused`]: null });
+  backend.update({ [`meetings/${mid}/mode`]: md === "all" ? null : md, [`meetings/${mid}/paused`]: md === "all" ? null : true });
   toast({ all:"💬 채팅·좋아요·투표 모두 열었어요", react:"👍 좋아요·싫어요만 누를 수 있게 했어요", time:"🗳️ 투표만 할 수 있게 했어요", lock:"🔒 모두 잠갔어요" }[md]);
 }
 
@@ -982,6 +988,18 @@ async function start(){
   const ready = () => { if (gotM && gotC && !S.loaded){ S.loaded = true; clearTimeout(t); } sync(); };
   backend.watch("meetings", v => { S.meetings = v || {}; gotM = true; ready(); });
   backend.watch("current", v => { S.current = v || null; gotC = true; ready(); });
+  // 버전 확인: 선생님 화면이 새 버전이면 학생 화면을 자동으로 새로고침
+  backend.watch("appVersion", v => {
+    const ver = typeof v === "number" ? v : 0; S.appVer = ver;
+    if (ver > APP_VERSION){
+      let n = 0; try { n = +sessionStorage.getItem("cm-reload") || 0; } catch(e){}
+      if (n < 3){
+        try { sessionStorage.setItem("cm-reload", n + 1); } catch(e){}
+        const u = new URL(location.href); u.searchParams.set("v", ver + "-" + Date.now().toString(36)); location.replace(u.toString());
+      }
+    } else if (ver < APP_VERSION && isTeacher) backend.set("appVersion", APP_VERSION);
+    else { try { sessionStorage.removeItem("cm-reload"); } catch(e){} }
+  });
 }
 start();
 })();
