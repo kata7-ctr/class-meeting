@@ -1,0 +1,854 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>🌙 학급 토의방</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+:root{
+  --night1:#1b1f4b; --night2:#3a2f6b; --card:#fff; --ink:#24264a; --muted:#7b7f9e;
+  --moon:#ffd66b; --pink:#ff8fb1; --mint:#5fd3b5; --blue:#6c8cff; --red:#ff6b6b; --line:#e7e8f3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"Noto Sans KR",system-ui,sans-serif;color:var(--ink);
+  background:radial-gradient(ellipse at 80% -10%,#5b4a9a 0%,transparent 55%),linear-gradient(160deg,var(--night1),var(--night2));
+  background-attachment:fixed;overflow:hidden}
+.stars{position:fixed;inset:0;pointer-events:none;background-image:
+  radial-gradient(2px 2px at 10% 20%,#fff9 50%,transparent 51%),radial-gradient(1.5px 1.5px at 30% 70%,#fff8 50%,transparent 51%),
+  radial-gradient(2px 2px at 55% 15%,#fffa 50%,transparent 51%),radial-gradient(1.5px 1.5px at 75% 60%,#fff7 50%,transparent 51%),
+  radial-gradient(2px 2px at 90% 30%,#fff9 50%,transparent 51%),radial-gradient(1.5px 1.5px at 45% 90%,#fff6 50%,transparent 51%)}
+.jua{font-family:"Jua","Noto Sans KR",sans-serif;font-weight:400}
+button{font-family:inherit;cursor:pointer;border:none;-webkit-tap-highlight-color:transparent}
+.app{position:relative;height:100%;display:flex;flex-direction:column;max-width:1280px;margin:0 auto;padding:12px}
+header{display:flex;align-items:center;gap:10px;color:#fff;padding:4px 4px 10px;flex-wrap:wrap}
+header h1{margin:0;font-size:clamp(20px,3vw,28px);cursor:pointer}
+.moon{font-size:30px;filter:drop-shadow(0 0 10px #ffd66b88)}
+.spacer{flex:1}
+.chip{background:#ffffff22;border:1px solid #ffffff33;color:#fff;border-radius:999px;padding:6px 12px;font-size:14px;white-space:nowrap}
+.chip.live{background:#5fd3b533;border-color:#5fd3b5}
+.chip.demo{background:#ffd66b33;border-color:#ffd66b}
+button.chip{cursor:pointer}
+.hbtn{background:#ffffff1f;color:#fff;border:1px solid #ffffff40;border-radius:12px;padding:8px 12px;font-size:14px}
+.hbtn:active,.tbtn:active,.mbtn:active{transform:scale(.96)}
+.teacherbar{display:none;gap:8px;flex-wrap:wrap;align-items:center;background:var(--moon);color:#3b2f00;border-radius:14px;padding:8px 10px;margin-bottom:10px}
+.teacherbar.on{display:flex}
+.tbtn{background:#fff;color:#3b2f00;border-radius:10px;padding:8px 12px;font-weight:700;font-size:14px}
+.tbtn.primary{background:#3b2f00;color:var(--moon)}
+.view{display:none;flex:1;min-height:0;flex-direction:column}
+.view.on{display:flex}
+
+/* ----- 로비 ----- */
+#lobby{overflow-y:auto}
+.lobby-wrap{display:grid;grid-template-columns:1fr 1.2fr;gap:14px;align-items:start}
+.card{background:var(--card);border-radius:22px;box-shadow:0 10px 30px #0004;padding:20px}
+.now{text-align:center;padding:30px 20px}
+.now .big{font-size:58px}
+.now h2{margin:8px 0;font-size:26px}
+.now p{color:var(--muted);line-height:1.6;margin:6px 0 16px}
+.live-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:6px;animation:blink 1.2s infinite}
+@keyframes blink{50%{opacity:.25}}
+.join-btn{background:var(--blue);color:#fff;font-size:20px;border-radius:16px;padding:14px 26px;font-weight:700}
+.arch h2{margin:0 0 4px;font-size:24px}
+.arch .sub{color:var(--muted);font-size:14px;margin-bottom:12px}
+.arch-list{display:flex;flex-direction:column;gap:10px}
+.arch-item{text-align:left;background:#f7f7fd;border:2px solid var(--line);border-radius:16px;padding:12px 14px;color:var(--ink);width:100%}
+.arch-item:hover{border-color:var(--blue)}
+.arch-date{font-size:13px;color:var(--muted)}
+.arch-topic{font-size:18px;font-weight:700;margin:2px 0 6px}
+.arch-dec{font-size:14px;line-height:1.6}
+.tag{display:inline-block;background:var(--moon);color:#5a4300;border-radius:8px;padding:1px 7px;font-size:12px;font-weight:700;margin-left:4px}
+.tag.open{background:#ffe0e0;color:#c0392b}
+.muted-empty{color:var(--muted);text-align:center;padding:24px;line-height:1.7}
+
+/* ----- 회의방 ----- */
+.topicbar{display:flex;align-items:center;gap:10px;background:#ffffff1a;border:1px solid #ffffff2a;border-radius:16px;padding:10px 12px;margin-bottom:10px;color:#fff}
+.topicbar .home{background:#fff;color:var(--ink);border-radius:12px;padding:8px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.topicbar .tt-title{font-size:clamp(18px,2.6vw,24px)}
+.topicbar .tt-desc{font-size:14px;opacity:.85}
+.closedbar{display:none;align-items:center;gap:8px;background:#fff1c2;color:#5a4300;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-weight:700}
+.closedbar.on{display:flex}
+.closedbar button{background:#5a4300;color:#fff1c2;border-radius:10px;padding:6px 12px;font-weight:700}
+.tabs{display:none;gap:6px;margin-bottom:8px}
+.tabs button{flex:1;background:#ffffff22;color:#fff;border-radius:12px;padding:10px;font-size:16px}
+.tabs button.on{background:#fff;color:var(--ink)}
+.grid{flex:1;min-height:0;display:grid;grid-template-columns:1.35fr 1fr;gap:12px}
+.panel{background:var(--card);border-radius:22px;box-shadow:0 10px 30px #0004;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.panel-h{padding:14px 18px 10px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.panel-h h2{margin:0;font-size:22px}
+.panel-h small{color:var(--muted)}
+#chat{flex:1;overflow-y:auto;padding:14px 16px;display:flex;flex-direction:column;gap:12px;background:linear-gradient(#f7f7fd,#fff)}
+.empty{margin:auto;text-align:center;color:var(--muted);line-height:1.7}
+.empty .big{font-size:46px}
+.msg{display:flex;flex-direction:column;align-items:flex-start;max-width:88%}
+.msg.mine{align-self:flex-end;align-items:flex-end}
+.who{font-size:13px;color:var(--muted);margin:0 6px 3px;display:flex;gap:6px;align-items:center}
+.bubble{background:#eef0ff;border-radius:18px 18px 18px 6px;padding:10px 14px;font-size:17px;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.mine .bubble{background:#ffe7ef;border-radius:18px 18px 6px 18px}
+.msg.ranked .bubble{box-shadow:0 0 0 2px var(--moon)}
+.acts{display:flex;gap:6px;margin-top:5px;align-items:center}
+.rbtn{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:5px 11px;font-size:15px;display:flex;gap:5px;align-items:center;color:var(--ink);min-height:36px}
+.rbtn.like.on{background:#e4f8f1;border-color:var(--mint)}
+.rbtn.dislike.on{background:#ffeaea;border-color:var(--red)}
+.rbtn:disabled{opacity:.55;cursor:default}
+.badge{background:var(--moon);color:#5a4300;border-radius:999px;padding:3px 9px;font-size:13px;font-weight:700}
+.del{background:none;color:#c0392b;font-size:13px;padding:4px 6px}
+.composer{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:#fff}
+.composer input{flex:1;font-size:17px;padding:12px 14px;border:2px solid var(--line);border-radius:14px;outline:none;font-family:inherit;min-width:0}
+.composer input:focus{border-color:var(--blue)}
+.send{background:var(--blue);color:#fff;border-radius:14px;padding:0 18px;font-size:17px;font-weight:700}
+.send:disabled{background:#c5c9e0}
+.hint{font-size:12px;color:var(--muted);padding:0 14px 10px;background:#fff}
+#rank{flex:1;overflow-y:auto;padding:12px 14px;display:flex;flex-direction:column;gap:12px}
+.ritem{border:2px solid var(--line);border-radius:18px;padding:12px;background:#fff}
+.ritem.r1{border-color:#ffcf4d;background:#fffaf0}
+.ritem.r2{border-color:#cfd5e6}
+.ritem.r3{border-color:#e7b98f}
+.rhead{display:flex;gap:10px;align-items:flex-start}
+.medal{font-size:28px;line-height:1}
+.rnum{font-family:"Jua",sans-serif;font-size:22px;color:var(--muted);width:28px;text-align:center}
+.rtext{flex:1;font-size:17px;font-weight:700;line-height:1.4;word-break:break-word}
+.rscore{font-size:13px;color:var(--muted);white-space:nowrap}
+.plabel{font-size:13px;color:var(--muted);margin:10px 0 6px}
+.opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px}
+.pbtn{position:relative;overflow:hidden;background:#f3f4fa;border:2px solid transparent;border-radius:12px;padding:7px 2px 6px;font-size:14px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
+.pbtn .fill{position:absolute;left:0;bottom:0;width:100%;background:#6c8cff2e;z-index:0;transition:height .3s}
+.pbtn span{position:relative;z-index:1;word-break:keep-all;text-align:center}
+.pbtn .cnt{font-size:12px;color:var(--muted)}
+.pbtn.mine{border-color:var(--blue);background:#eef2ff}
+.pbtn.mine .cnt{color:var(--blue);font-weight:700}
+.pbtn.top::after{content:"👑";position:absolute;top:-2px;right:2px;font-size:12px;z-index:1}
+.pbtn:disabled{cursor:default}
+.ptop{font-size:13px;margin-top:7px;color:#4a4e78}
+.rempty{margin:auto;text-align:center;color:var(--muted);line-height:1.7;padding:20px}
+
+/* ----- 모달 ----- */
+.overlay{position:fixed;inset:0;background:#10123acc;display:none;align-items:center;justify-content:center;z-index:50;padding:16px}
+.overlay.on{display:flex}
+.modal{background:#fff;border-radius:24px;padding:24px;width:min(560px,100%);max-height:92vh;overflow-y:auto;box-shadow:0 20px 50px #0006}
+.modal h2{margin:0 0 6px;font-size:26px}
+.modal p{color:var(--muted);margin:4px 0 14px;line-height:1.6}
+.modal input,.modal select,.modal textarea{width:100%;font-size:18px;padding:12px;border:2px solid var(--line);border-radius:14px;font-family:inherit;outline:none;background:#fff}
+.modal input:focus,.modal select:focus,.modal textarea:focus{border-color:var(--blue)}
+.modal label.f{display:block;font-weight:700;margin:14px 0 6px;font-size:15px}
+.modal .row{display:flex;gap:10px}
+.modal .row>div{flex:1}
+.mbtns{display:flex;gap:8px;margin-top:18px;justify-content:flex-end;flex-wrap:wrap}
+.mbtn{border-radius:14px;padding:12px 20px;font-size:17px;font-weight:700;background:#eef0f7;color:var(--ink)}
+.mbtn.go{background:var(--blue);color:#fff}
+.mbtn.danger{background:#ffeaea;color:#c0392b}
+.err{color:var(--red);font-size:14px;min-height:20px;margin-top:6px}
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.preset{background:#f3f4fa;border:1.5px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;color:var(--ink)}
+.preset:hover{border-color:var(--blue)}
+.fin-item{border:2px solid var(--line);border-radius:16px;padding:12px;margin-bottom:10px}
+.fin-item.sel{border-color:var(--blue);background:#f6f8ff}
+.fin-top{display:flex;gap:10px;align-items:center;font-weight:700;font-size:16px}
+.fin-top input{width:22px;height:22px;flex:none}
+.fin-opts{display:none;margin-top:10px;gap:5px;flex-wrap:wrap}
+.fin-item.sel .fin-opts{display:flex}
+.fchip{border:2px solid var(--line);background:#fff;border-radius:10px;padding:6px 10px;font-size:14px;color:var(--ink)}
+.fchip.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.warn{background:#fff4e0;color:#8a5a00;border-radius:12px;padding:8px 12px;font-size:14px;margin-top:6px;display:none}
+.res{width:min(760px,100%)!important;background:linear-gradient(#fffdf6,#fff)!important}
+.res-title{text-align:center}
+.res-title .big{font-size:50px}
+.res-title h2{font-size:clamp(24px,4vw,34px)}
+.res-cards{display:flex;flex-direction:column;gap:10px;margin:16px 0}
+.res-card{display:flex;align-items:center;gap:14px;background:#fff;border:2px solid #ffe08a;border-radius:18px;padding:14px 16px}
+.res-card .when{font-family:"Jua",sans-serif;background:var(--moon);color:#5a4300;border-radius:14px;padding:8px 12px;font-size:17px;white-space:nowrap}
+.res-card .num{font-family:"Jua",sans-serif;font-size:26px}
+.res-card .what{font-size:19px;font-weight:700;word-break:break-word}
+.tt{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px;margin-top:8px}
+.tt div{border-radius:12px;padding:10px 6px;text-align:center;font-size:14px;background:#f1f2f8;color:var(--muted);min-height:74px;display:flex;flex-direction:column;justify-content:center;gap:4px;word-break:break-word}
+.tt div b{color:var(--ink);font-family:"Jua",sans-serif;font-weight:400;font-size:16px}
+.tt div.act{background:#fff1c2;color:#5a4300;font-weight:700}
+.top5{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.top5 li{margin:4px 0;line-height:1.5}
+.qrbox{display:flex;justify-content:center;margin:12px 0;min-height:200px;align-items:center}
+.qrbox img,.qrbox canvas{border:12px solid #fff;border-radius:12px;box-shadow:0 0 0 2px var(--line)}
+.qrurl{text-align:center;word-break:break-all;font-size:15px;background:#f3f4fa;border-radius:12px;padding:10px}
+.confetti{position:fixed;top:-20px;font-size:22px;z-index:60;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg);opacity:.2}}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#24264a;color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;z-index:80;opacity:0;transition:opacity .25s;pointer-events:none}
+.toast.on{opacity:1}
+@media (max-width:820px){
+  .tabs{display:flex}
+  .grid{grid-template-columns:1fr}
+  .grid[data-tab="chat"] #rankPanel{display:none}
+  .grid[data-tab="rank"] #chatPanel{display:none}
+  .lobby-wrap{grid-template-columns:1fr}
+}
+@media print{
+  body{background:#fff!important;overflow:visible}
+  body *{visibility:hidden}
+  #qrModal,#qrModal *{visibility:visible}
+  #qrModal{position:absolute;inset:0;background:#fff;display:flex!important}
+  #qrModal .modal{box-shadow:none}
+  #qrModal .mbtns{display:none}
+}
+</style>
+</head>
+<body>
+<div class="stars"></div>
+<div class="app">
+  <header>
+    <span class="moon">🌙</span>
+    <h1 class="jua" id="title" title="처음 화면으로">학급 토의방</h1>
+    <span class="chip" id="modeChip">연결 중…</span>
+    <span class="spacer"></span>
+    <button class="chip" id="meChip" style="display:none" title="이름 바꾸기"></button>
+    <button class="hbtn" id="teacherBtn">🔒 선생님</button>
+  </header>
+  <div class="teacherbar" id="teacherBar"></div>
+
+  <!-- 로비 -->
+  <section class="view on" id="lobby">
+    <div class="lobby-wrap">
+      <div class="card now" id="nowBox"></div>
+      <div class="card arch">
+        <h2 class="jua">📚 우리 반 결정 기록</h2>
+        <div class="sub">회의로 정한 내용은 여기에서 언제든지 다시 볼 수 있어요.</div>
+        <div class="arch-list" id="archList"><div class="muted-empty">불러오는 중…</div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 회의방 -->
+  <section class="view" id="room">
+    <div class="topicbar">
+      <button class="home" id="homeBtn">🏠 처음으로</button>
+      <div style="min-width:0">
+        <div class="jua tt-title" id="roomTopic"></div>
+        <div class="tt-desc" id="roomDesc"></div>
+      </div>
+    </div>
+    <div class="closedbar" id="closedBar">🌙 이 회의는 끝났어요. <span class="spacer"></span><button id="viewResultBtn">📋 결과 보기</button></div>
+    <div class="tabs">
+      <button class="on" data-tab="chat">💬 채팅</button>
+      <button data-tab="rank">🏆 순위 · 투표</button>
+    </div>
+    <div class="grid" data-tab="chat">
+      <section class="panel" id="chatPanel">
+        <div class="panel-h"><h2 class="jua">💬 자유롭게 의견 나누기</h2><small>좋은 의견엔 👍, 별로면 👎</small></div>
+        <div id="chat"><div class="empty" id="chatEmpty"><div class="big">💭</div>주제에 대한 생각을<br>자유롭게 적어 보세요!</div></div>
+        <form class="composer" id="composer" autocomplete="off">
+          <input id="msgInput" maxlength="60" placeholder="내 의견을 적어 보세요" disabled>
+          <button class="send" id="sendBtn" disabled>보내기</button>
+        </form>
+        <div class="hint">내 의견에는 투표할 수 없어요 · 한 번 더 누르면 취소돼요</div>
+      </section>
+      <section class="panel" id="rankPanel">
+        <div class="panel-h"><h2 class="jua">🏆 인기 의견 TOP 5</h2><small id="rankSub"></small></div>
+        <div id="rank"></div>
+      </section>
+    </div>
+  </section>
+</div>
+
+<!-- 이름 -->
+<div class="overlay" id="joinModal">
+  <form class="modal" id="joinForm">
+    <h2 class="jua">🙋 회의에 참여해요</h2>
+    <p>친구들이 알아볼 수 있게 <b>번호와 이름</b>을 적어 주세요.</p>
+    <input id="nameInput" maxlength="12" placeholder="예) 7번 민준">
+    <div class="err" id="joinErr"></div>
+    <div class="mbtns"><button type="button" class="mbtn" id="joinCancel">나중에</button><button class="mbtn go">입장하기</button></div>
+  </form>
+</div>
+
+<!-- 비밀번호 -->
+<div class="overlay" id="pinModal">
+  <form class="modal" id="pinForm">
+    <h2 class="jua">🔒 선생님 확인</h2>
+    <p>선생님 비밀번호를 입력하세요.</p>
+    <input id="pinInput" type="password" inputmode="numeric">
+    <div class="err" id="pinErr"></div>
+    <div class="mbtns"><button type="button" class="mbtn" data-close="pinModal">취소</button><button class="mbtn go">확인</button></div>
+  </form>
+</div>
+
+<!-- 새 회의 -->
+<div class="overlay" id="newModal">
+  <form class="modal" id="newForm">
+    <h2 class="jua">➕ 새 회의 만들기</h2>
+    <p>주제를 정하면 아이들 화면이 자동으로 회의방으로 바뀌어요.</p>
+    <div class="presets" id="presets"></div>
+    <label class="f">회의 주제 *</label>
+    <input id="nTopic" maxlength="40" placeholder="예) 파자마파티 때 다 같이 할 활동">
+    <label class="f">안내 문구 (선택)</label>
+    <input id="nDesc" maxlength="80" placeholder="예) 반 친구 모두가 함께할 수 있는 활동을 제안해 주세요!">
+    <label class="f">인기 의견에 추가로 투표할 것</label>
+    <select id="nType">
+      <option value="none">사용 안 함 (의견만 정하기)</option>
+      <option value="period">언제? 1~6교시</option>
+      <option value="day">무슨 요일? 월~금</option>
+      <option value="custom">직접 입력</option>
+    </select>
+    <div id="nCustomWrap" style="display:none">
+      <label class="f">선택지 (쉼표로 구분)</label>
+      <input id="nCustom" placeholder="예) 아침시간, 점심시간, 6교시 후">
+    </div>
+    <div id="nQWrap" style="display:none">
+      <label class="f">투표 질문</label>
+      <input id="nQ" maxlength="30">
+    </div>
+    <div class="row">
+      <div id="nPickWrap" style="display:none"><label class="f">한 사람당 선택 수</label>
+        <select id="nPicks"><option>1</option><option selected>2</option><option>3</option></select></div>
+      <div><label class="f">최대 결정 개수</label>
+        <select id="nDec"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option></select></div>
+    </div>
+    <div class="err" id="newErr"></div>
+    <div class="mbtns"><button type="button" class="mbtn" data-close="newModal">취소</button><button class="mbtn go">회의 시작하기 🚀</button></div>
+  </form>
+</div>
+
+<!-- 결정하기 -->
+<div class="overlay" id="finModal">
+  <div class="modal">
+    <h2 class="jua">✅ 결정하기</h2>
+    <p id="finGuide"></p>
+    <div id="finList"></div>
+    <div class="warn" id="finWarn"></div>
+    <div class="err" id="finErr"></div>
+    <div class="mbtns"><button class="mbtn" data-close="finModal">취소</button><button class="mbtn go" id="finConfirm">결과 발표하기 🎉</button></div>
+  </div>
+</div>
+
+<!-- 결과 / 기록 상세 -->
+<div class="overlay" id="resultModal">
+  <div class="modal res">
+    <div id="resBody"></div>
+    <div class="mbtns" id="resBtns"></div>
+  </div>
+</div>
+
+<!-- QR -->
+<div class="overlay" id="qrModal">
+  <div class="modal" style="text-align:center">
+    <h2 class="jua" id="qrTitle">📱 우리 반 토의방</h2>
+    <p>태블릿 카메라로 찍으면 바로 들어와요.<br>주소가 바뀌지 않아서 한 번 붙여 두면 계속 쓸 수 있어요.</p>
+    <div class="qrbox" id="qrBox"></div>
+    <div class="qrurl" id="qrUrl"></div>
+    <div class="mbtns" style="justify-content:center">
+      <button class="mbtn" id="qrCopy">🔗 링크 복사</button>
+      <button class="mbtn" id="qrPrint">🖨️ 인쇄</button>
+      <button class="mbtn go" data-close="qrModal">닫기</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+const CFG = Object.assign({ className:"우리 반", classId:"myclass", teacherPin:"1234", firebase:null }, window.CLASS_CONFIG || {});
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const toArr = x => Array.isArray(x) ? x : (x && typeof x === "object" ? Object.keys(x).sort((a,b)=>a-b).map(k=>x[k]) : []);
+const MEDALS = ["🥇","🥈","🥉"];
+const TYPES = {
+  none:   { options: [], q: "" },
+  period: { options: ["1교시","2교시","3교시","4교시","5교시","6교시"], q: "⏰ 언제 하면 좋을까요?" },
+  day:    { options: ["월","화","수","목","금"], q: "📅 무슨 요일이 좋을까요?" },
+  custom: { options: null, q: "🗳️ 어떤 게 좋을까요?" }
+};
+const TEMPLATES = [
+  { label:"🌙 파자마파티 활동", topic:"파자마파티 때 다 같이 할 활동", desc:"반 친구 모두가 함께 추억을 남길 수 있는 활동을 제안해 주세요!", type:"period", picks:2, dec:3 },
+  { label:"🤝 우리 반 약속", topic:"모두가 즐거운 교실을 위한 우리 반 약속", desc:"꼭 지켰으면 하는 약속을 한 문장으로 적어 주세요.", type:"none", dec:3 },
+  { label:"⚽ 놀이 시간", topic:"학급 놀이 시간에 할 놀이", desc:"다 같이 할 수 있는 놀이를 추천해 주세요.", type:"day", picks:2, dec:2 },
+  { label:"🎉 학급 행사", topic:"학기말 학급 행사 정하기", desc:"", type:"period", picks:2, dec:3 },
+  { label:"🏷️ 이름 짓기", topic:"우리 반 이름 짓기", desc:"우리 반을 잘 나타내는 이름을 지어 주세요.", type:"none", dec:1 }
+];
+
+// ---------- 저장소 ----------
+const mem = {};
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch(e){ return mem[k] ?? null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch(e){ mem[k]=v; } },
+  del(k){ try { localStorage.removeItem(k); } catch(e){ delete mem[k]; } }
+};
+const params = new URLSearchParams(location.search);
+const CLASS = ((params.get("class") || CFG.classId || "myclass").replace(/[^\w-]/g,"").slice(0,40)) || "myclass";
+let uid = store.get("cm-uid");
+if (!uid){ uid = "u" + Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); store.set("cm-uid", uid); }
+let myName = store.get("cm-name-"+CLASS) || "";
+let isTeacher = store.get("cm-teacher-"+CLASS) === "1";
+
+$("#title").textContent = CFG.className + " 토의방";
+document.title = "🌙 " + CFG.className + " 토의방";
+$("#qrTitle").textContent = "📱 " + CFG.className + " 토의방";
+
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove("on"),2200); }
+function openM(id){ $("#"+id).classList.add("on"); }
+function closeM(id){ $("#"+id).classList.remove("on"); }
+document.addEventListener("click", e => { const b = e.target.closest("[data-close]"); if (b) closeM(b.dataset.close); });
+function loadScript(src){ return new Promise((ok,no)=>{ const s=document.createElement("script"); s.src=src; s.onload=ok; s.onerror=()=>no(new Error(src)); document.head.appendChild(s); }); }
+function fmtDate(ts){
+  if (typeof ts !== "number") return "";
+  const d = new Date(ts), w = "일월화수목금토"[d.getDay()];
+  return `${d.getFullYear()}.${String(d.getMonth()+1).padStart(2,"0")}.${String(d.getDate()).padStart(2,"0")} (${w})`;
+}
+
+// ---------- 백엔드 ----------
+async function firebaseBackend(){
+  const V = "10.12.2";
+  await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-app-compat.js`);
+  await loadScript(`https://www.gstatic.com/firebasejs/${V}/firebase-database-compat.js`);
+  firebase.initializeApp(CFG.firebase);
+  const root = firebase.database().ref("classes/" + CLASS);
+  return {
+    mode: "live",
+    watch(p, cb){
+      const r = p ? root.child(p) : root;
+      const h = r.on("value", s => cb(s.val()), err => { console.error(err); toast("연결 오류: Firebase 규칙을 확인해 주세요"); });
+      return () => r.off("value", h);
+    },
+    set(p, v){ return (p ? root.child(p) : root).set(v); },
+    update(obj){ return root.update(obj); },
+    push(p, v){ const r = root.child(p).push(); r.set(v); return r.key; },
+    now(){ return firebase.database.ServerValue.TIMESTAMP; }
+  };
+}
+function localBackend(){
+  const KEY = "cm-demo-" + CLASS;
+  let state = {}; try { state = JSON.parse(store.get(KEY) || "{}") || {}; } catch(e){ state = {}; }
+  const subs = new Set(); let bc = null;
+  const getPath = p => { if (!p) return state; let o = state; for (const k of p.split("/")){ if (o == null || typeof o !== "object") return null; o = o[k]; } return o === undefined ? null : o; };
+  const notify = () => subs.forEach(s => s.cb(getPath(s.p)));
+  try { bc = new BroadcastChannel(KEY); bc.onmessage = e => { state = e.data || {}; notify(); }; } catch(e){}
+  function setPath(p, v){
+    if (!p){ state = v ? JSON.parse(JSON.stringify(v)) : {}; return; }
+    const parts = p.split("/"); let o = state;
+    for (let i=0;i<parts.length-1;i++){
+      if (typeof o[parts[i]] !== "object" || o[parts[i]] === null){ if (v === null) return; o[parts[i]] = {}; }
+      o = o[parts[i]];
+    }
+    const last = parts[parts.length-1];
+    if (v === null || v === undefined) delete o[last]; else o[last] = JSON.parse(JSON.stringify(v));
+  }
+  const commit = () => { store.set(KEY, JSON.stringify(state)); try { bc && bc.postMessage(state); } catch(e){} notify(); };
+  return {
+    mode: "demo",
+    watch(p, cb){ const s = { p, cb }; subs.add(s); setTimeout(() => cb(getPath(p)), 0); return () => subs.delete(s); },
+    set(p, v){ setPath(p, v); commit(); return Promise.resolve(); },
+    update(obj){ for (const k in obj) setPath(k, obj[k]); commit(); return Promise.resolve(); },
+    push(p, v){ const k = "k" + Date.now().toString(36) + Math.random().toString(36).slice(2,6); setPath(p+"/"+k, v); commit(); return k; },
+    now(){ return Date.now(); }
+  };
+}
+
+// ---------- 상태 ----------
+const S = { loaded:false, current:null, meetings:{}, roomMid:null, msgs:{}, reactions:{}, picks:{}, prevStatus:null, dismissed:null };
+let backend = null, roomUnsubs = [], lastSend = 0, justSent = false, resultMid = null;
+const nodes = new Map();
+
+const meeting = mid => (mid && S.meetings[mid]) || null;
+const roomM = () => meeting(S.roomMid);
+const currentOpen = () => { const m = meeting(S.current); return m && m.status === "open" ? m : null; };
+const optsOf = m => toArr(m && m.options);
+
+// ---------- 화면 전환 ----------
+function showView(v){ $("#lobby").classList.toggle("on", v === "lobby"); $("#room").classList.toggle("on", v === "room"); }
+function enterRoom(mid){
+  roomUnsubs.forEach(f => f()); roomUnsubs = [];
+  nodes.forEach(el => el.remove()); nodes.clear();
+  S.roomMid = mid; S.msgs = {}; S.reactions = {}; S.picks = {};
+  S.prevStatus = (meeting(mid) || {}).status || null;
+  roomUnsubs.push(backend.watch("msgs/"+mid, v => { S.msgs = v || {}; renderRoom(); }));
+  roomUnsubs.push(backend.watch("reactions/"+mid, v => { S.reactions = v || {}; renderRoom(); }));
+  roomUnsubs.push(backend.watch("picks/"+mid, v => { S.picks = v || {}; renderRoom(); }));
+  showView("room");
+  const m = meeting(mid);
+  if (m && m.status === "open" && !myName){ $("#nameInput").value = ""; $("#joinErr").textContent = ""; openM("joinModal"); setTimeout(()=>$("#nameInput").focus(), 60); }
+  renderRoom(); renderTeacherBar();
+}
+function leaveRoom(){
+  roomUnsubs.forEach(f => f()); roomUnsubs = [];
+  if (S.roomMid && currentOpen() && S.current === S.roomMid) S.dismissed = S.roomMid;
+  S.roomMid = null; showView("lobby"); renderLobby(); renderTeacherBar();
+}
+function sync(){
+  const cur = currentOpen();
+  if (cur && S.roomMid !== S.current && S.dismissed !== S.current){ enterRoom(S.current); toast("📢 새 회의가 시작됐어요!"); }
+  if (S.roomMid && !meeting(S.roomMid) && S.loaded){ toast("이 회의 기록이 삭제됐어요"); leaveRoom(); }
+  renderLobby(); renderRoom(); renderTeacherBar();
+  if (resultMid && $("#resultModal").classList.contains("on")){ if (meeting(resultMid)) fillResult(resultMid, resultFromArchive); else closeM("resultModal"); }
+}
+
+// ---------- 로비 ----------
+function renderLobby(){
+  const cur = currentOpen();
+  const box = $("#nowBox");
+  if (!S.loaded) box.innerHTML = `<div class="big">🌙</div><h2 class="jua">불러오는 중…</h2>`;
+  else if (cur) box.innerHTML = `<div class="big">🗣️</div><div><span class="live-dot"></span><b style="color:#c0392b">지금 회의 중</b></div>
+      <h2 class="jua">${esc(cur.topic)}</h2><p>${esc(cur.desc || "친구들과 자유롭게 의견을 나눠 보세요!")}</p>
+      <button class="join-btn" id="joinNow">참여하기 →</button>`;
+  else box.innerHTML = `<div class="big">💤</div><h2 class="jua">지금은 회의가 없어요</h2>
+      <p>선생님이 회의를 열면 이 화면이<br>자동으로 회의방으로 바뀌어요.</p>
+      ${isTeacher ? `<button class="join-btn" id="newFromLobby">➕ 새 회의 만들기</button>` : ""}`;
+  const list = Object.entries(S.meetings).map(([id,m]) => ({ id, ...m }))
+    .filter(m => m.topic).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+  const arch = $("#archList");
+  if (!S.loaded) return;
+  if (!list.length){ arch.innerHTML = `<div class="muted-empty">📭 아직 기록이 없어요.<br>첫 회의를 열어 보세요!</div>`; return; }
+  arch.innerHTML = list.map(m => {
+    const res = toArr(m.result);
+    const dec = m.status === "open" ? `<span style="color:var(--muted)">진행 중인 회의예요</span>`
+      : res.length ? res.map(r => `✅ ${esc(r.text)}${toArr(r.picks).length ? ` <span class="tag">${esc(toArr(r.picks).join(" · "))}</span>` : ""}`).join("<br>")
+      : `<span style="color:var(--muted)">결정된 내용 없음</span>`;
+    return `<button class="arch-item" data-mid="${esc(m.id)}">
+      <div class="arch-date">${fmtDate(m.closedAt || m.createdAt)}${m.status === "open" ? `<span class="tag open">● 진행 중</span>` : ""}</div>
+      <div class="arch-topic">${esc(m.topic)}</div><div class="arch-dec">${dec}</div></button>`;
+  }).join("");
+}
+$("#lobby").addEventListener("click", e => {
+  if (e.target.closest("#joinNow")){ S.dismissed = null; enterRoom(S.current); return; }
+  if (e.target.closest("#newFromLobby")){ openNew(); return; }
+  const it = e.target.closest(".arch-item"); if (!it) return;
+  const m = meeting(it.dataset.mid); if (!m) return;
+  if (m.status === "open"){ S.dismissed = null; enterRoom(it.dataset.mid); }
+  else { resultFromArchive = true; fillResult(it.dataset.mid, true); openM("resultModal"); }
+});
+
+// ---------- 회의방 계산 ----------
+function computed(){
+  const msgs = Object.entries(S.msgs || {}).filter(([,m]) => m && typeof m.text === "string")
+    .map(([id,m]) => ({ id, text:m.text, name:m.name || "익명", uid:m.uid }))
+    .sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  msgs.forEach(m => {
+    const r = S.reactions[m.id] || {}; m.likes = 0; m.dislikes = 0;
+    for (const k in r){ if (r[k] === 1) m.likes++; else if (r[k] === -1) m.dislikes++; }
+    m.my = r[uid] || 0; m.score = m.likes - m.dislikes;
+  });
+  const ranked = msgs.filter(m => m.likes > 0 && m.score > 0)
+    .sort((a,b) => b.score - a.score || b.likes - a.likes || (a.id < b.id ? -1 : 1)).slice(0,5);
+  return { msgs, ranked };
+}
+function optCounts(id, n){ const t = S.picks[id] || {}, c = Array(n).fill(0); for (const u in t){ const ps = t[u] || {}; for (const k in ps) if (ps[k] && c[+k] !== undefined) c[+k]++; } return c; }
+function myPicks(id){ const t = (S.picks[id] || {})[uid] || {}; return Object.keys(t).filter(k => t[k]).map(Number); }
+
+// ---------- 회의방 렌더 ----------
+function makeMsg(m){
+  const el = document.createElement("div");
+  el.className = "msg" + (m.uid === uid ? " mine" : ""); el.dataset.id = m.id;
+  el.innerHTML = `<div class="who"><span class="nm"></span><span class="badge" style="display:none"></span></div><div class="bubble"></div>
+    <div class="acts"><button class="rbtn like" data-act="like">👍 <b class="lc">0</b></button>
+    <button class="rbtn dislike" data-act="dislike">👎 <b class="dc">0</b></button>
+    <button class="del" data-act="del" style="display:none">삭제</button></div>`;
+  el.querySelector(".nm").textContent = m.name; el.querySelector(".bubble").textContent = m.text;
+  return el;
+}
+function renderRoom(){
+  const m = roomM(); if (!m || !S.roomMid) return;
+  const closed = m.status !== "open", opts = optsOf(m);
+  $("#roomTopic").textContent = m.topic; $("#roomDesc").textContent = m.desc || "";
+  $("#closedBar").classList.toggle("on", closed);
+  const { msgs, ranked } = computed(); const rankMap = new Map(ranked.map((x,i) => [x.id, i+1]));
+  // 채팅
+  const list = $("#chat"); const near = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+  const ids = new Set(msgs.map(x => x.id)); let added = false;
+  for (const [id, el] of nodes) if (!ids.has(id)){ el.remove(); nodes.delete(id); }
+  msgs.forEach(x => {
+    let el = nodes.get(x.id); if (!el){ el = makeMsg(x); list.appendChild(el); nodes.set(x.id, el); added = true; }
+    el.querySelector(".lc").textContent = x.likes; el.querySelector(".dc").textContent = x.dislikes;
+    const lb = el.querySelector(".like"), db = el.querySelector(".dislike");
+    lb.classList.toggle("on", x.my === 1); db.classList.toggle("on", x.my === -1);
+    lb.disabled = db.disabled = x.uid === uid || closed;
+    const r = rankMap.get(x.id), bd = el.querySelector(".badge");
+    if (r){ bd.style.display = ""; bd.textContent = (MEDALS[r-1] || "⭐") + " " + r + "위"; el.classList.add("ranked"); }
+    else { bd.style.display = "none"; el.classList.remove("ranked"); }
+    el.querySelector(".del").style.display = isTeacher && !closed ? "" : "none";
+  });
+  $("#chatEmpty").style.display = msgs.length ? "none" : "";
+  if (added && (near || justSent)) list.scrollTop = list.scrollHeight;
+  justSent = false;
+  // 순위
+  $("#rankSub").textContent = opts.length ? `${m.optQuestion || "투표"} (최대 ${m.maxPicks || 1}개)` : "👍가 많은 순서예요";
+  const box = $("#rank");
+  if (!ranked.length) box.innerHTML = `<div class="rempty"><div style="font-size:42px">🏆</div>아직 순위가 없어요.<br>채팅에서 마음에 드는 의견에 👍를 눌러 주세요!</div>`;
+  else box.innerHTML = ranked.map((x,i) => {
+    let optHTML = "";
+    if (opts.length){
+      const c = optCounts(x.id, opts.length), mine = myPicks(x.id), max = Math.max(0, ...c), total = c.reduce((a,b)=>a+b,0);
+      const best = max > 0 ? opts.map((_,k)=>k).filter(k => c[k] === max) : [];
+      optHTML = `<div class="plabel">${esc(m.optQuestion || "🗳️ 어떤 게 좋을까요?")}</div><div class="opts">` +
+        opts.map((o,k) => `<button class="pbtn${mine.includes(k)?" mine":""}${best.includes(k)?" top":""}" data-id="${esc(x.id)}" data-k="${k}" ${closed?"disabled":""}>
+          <span class="fill" style="height:${max?Math.round(c[k]/max*100):0}%"></span><span>${esc(o)}</span><span class="cnt">${c[k]}명</span></button>`).join("") +
+        `</div><div class="ptop">${best.length ? `👑 가장 많이 고른 것: <b>${esc(best.map(k=>opts[k]).join(", "))}</b> (${max}명) · 총 ${total}표` : "아직 투표가 없어요"}</div>`;
+    }
+    return `<div class="ritem r${i+1}"><div class="rhead">${i<3?`<span class="medal">${MEDALS[i]}</span>`:`<span class="rnum">${i+1}</span>`}
+      <div class="rtext">${esc(x.text)}</div><div class="rscore">👍${x.likes} 👎${x.dislikes}</div></div>${optHTML}</div>`;
+  }).join("");
+  // 입력창
+  const ready = !!myName && !closed;
+  $("#msgInput").disabled = !ready; $("#sendBtn").disabled = !ready;
+  $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙" : (myName ? "내 의견을 적어 보세요" : "이름을 먼저 입력해 주세요");
+  // 종료 순간
+  if (closed && S.prevStatus === "open"){ resultFromArchive = false; fillResult(S.roomMid, false); openM("resultModal"); confetti(); }
+  S.prevStatus = m.status;
+}
+
+$("#chat").addEventListener("click", e => {
+  const b = e.target.closest("button[data-act]"); if (!b) return;
+  const m = roomM(); if (!m) return;
+  const id = b.closest(".msg").dataset.id, x = computed().msgs.find(v => v.id === id); if (!x) return;
+  const mid = S.roomMid;
+  if (b.dataset.act === "del"){
+    if (!isTeacher || !confirm("이 메시지를 삭제할까요?")) return;
+    backend.update({ [`msgs/${mid}/${id}`]: null, [`reactions/${mid}/${id}`]: null, [`picks/${mid}/${id}`]: null }); return;
+  }
+  if (m.status !== "open") return;
+  if (x.uid === uid){ toast("내 의견에는 투표할 수 없어요"); return; }
+  if (!myName){ openM("joinModal"); return; }
+  const val = b.dataset.act === "like" ? 1 : -1;
+  backend.set(`reactions/${mid}/${id}/${uid}`, x.my === val ? null : val);
+});
+$("#rank").addEventListener("click", e => {
+  const b = e.target.closest(".pbtn"); const m = roomM(); if (!b || !m || m.status !== "open") return;
+  if (!myName){ openM("joinModal"); return; }
+  const id = b.dataset.id, k = +b.dataset.k, mine = myPicks(id), max = m.maxPicks || 1, mid = S.roomMid;
+  if (mine.includes(k)){ backend.set(`picks/${mid}/${id}/${uid}/${k}`, null); return; }
+  if (mine.length >= max){
+    if (max === 1){ backend.update({ [`picks/${mid}/${id}/${uid}`]: { [k]: true } }); return; }
+    toast(`의견 하나에 최대 ${max}개까지 고를 수 있어요`); return;
+  }
+  backend.set(`picks/${mid}/${id}/${uid}/${k}`, true);
+});
+$("#composer").addEventListener("submit", e => {
+  e.preventDefault(); const m = roomM(); if (!m || m.status !== "open" || !myName) return;
+  const inp = $("#msgInput"), text = inp.value.trim().replace(/\s+/g," ").slice(0,60); if (!text) return;
+  if (Date.now() - lastSend < 2500){ toast("조금만 천천히 보내 주세요 🙂"); return; }
+  lastSend = Date.now(); justSent = true;
+  backend.push("msgs/"+S.roomMid, { uid, name: myName, text, ts: backend.now() });
+  inp.value = ""; inp.focus();
+});
+$("#homeBtn").addEventListener("click", leaveRoom);
+$("#title").addEventListener("click", () => { if (S.roomMid) leaveRoom(); });
+$("#viewResultBtn").addEventListener("click", () => { resultFromArchive = false; fillResult(S.roomMid, false); openM("resultModal"); });
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelector(".grid").dataset.tab = b.dataset.tab;
+}));
+
+// ---------- 결과 / 기록 ----------
+let resultFromArchive = false;
+function resultHTML(m){
+  const res = toArr(m.result), opts = optsOf(m);
+  const sorted = opts.length ? res.slice().sort((a,b) => Math.min(...toArr(a.picks).map(p=>opts.indexOf(p)).concat(99)) - Math.min(...toArr(b.picks).map(p=>opts.indexOf(p)).concat(99))) : res;
+  let h = `<div class="res-title"><div class="big">🎉🌙✨</div><h2 class="jua">${esc(m.topic)}</h2>
+    <p>${fmtDate(m.closedAt || m.createdAt)} · 모두의 의견으로 정했어요!</p></div><div class="res-cards">`;
+  h += sorted.length ? sorted.map((r,i) => {
+    const ps = toArr(r.picks);
+    return `<div class="res-card">${ps.length ? `<div class="when">${esc(ps.join(" · "))}</div>` : `<div class="num">${i+1}</div>`}<div class="what">${esc(r.text)}</div></div>`;
+  }).join("") : `<p style="text-align:center">결정된 내용이 없어요.</p>`;
+  h += `</div>`;
+  if (opts.length && sorted.length){
+    h += `<div class="jua" style="font-size:18px">🗓️ 한눈에 보기</div><div class="tt">` + opts.map(o => {
+      const acts = sorted.filter(r => toArr(r.picks).includes(o));
+      return acts.length ? `<div class="act"><b>${esc(o)}</b>${acts.map(a=>esc(a.text)).join("<br>")}</div>` : `<div><b>${esc(o)}</b>-</div>`;
+    }).join("") + `</div>`;
+  }
+  const top = toArr(m.top);
+  if (top.length) h += `<div class="top5"><b>🏆 그때의 인기 의견 TOP ${top.length}</b><ol>` +
+    top.map(t => `<li>${esc(t.text)} <span style="color:var(--muted);font-size:13px">👍${t.likes} 👎${t.dislikes}</span></li>`).join("") + `</ol></div>`;
+  return h;
+}
+function fillResult(mid, fromArchive){
+  const m = meeting(mid); if (!m) return; resultMid = mid;
+  $("#resBody").innerHTML = resultHTML(m);
+  let btns = "";
+  if (fromArchive) btns += `<button class="mbtn" data-r="replay">💬 회의 과정 보기</button>`;
+  if (isTeacher && m.status !== "open"){
+    btns += `<button class="mbtn" data-r="reopen">↩️ 다시 열기</button>`;
+    if (fromArchive) btns += `<button class="mbtn danger" data-r="delete">🗑️ 기록 삭제</button>`;
+  }
+  btns += `<button class="mbtn go" data-r="close">닫기</button>`;
+  $("#resBtns").innerHTML = btns;
+}
+$("#resBtns").addEventListener("click", e => {
+  const b = e.target.closest("[data-r]"); if (!b) return; const mid = resultMid, m = meeting(mid);
+  if (b.dataset.r === "close"){ closeM("resultModal"); return; }
+  if (b.dataset.r === "replay"){ closeM("resultModal"); enterRoom(mid); return; }
+  if (!isTeacher || !m) return;
+  if (b.dataset.r === "reopen"){
+    if (currentOpen() && S.current !== mid){ toast("진행 중인 회의를 먼저 끝내 주세요"); return; }
+    backend.update({ [`meetings/${mid}/status`]: "open", [`meetings/${mid}/result`]: null, [`meetings/${mid}/top`]: null, current: mid });
+    closeM("resultModal"); S.dismissed = null; enterRoom(mid); return;
+  }
+  if (b.dataset.r === "delete"){
+    if (!confirm(`'${m.topic}' 회의 기록을 채팅까지 모두 지울까요? 되돌릴 수 없어요.`)) return;
+    const up = { [`meetings/${mid}`]: null, [`msgs/${mid}`]: null, [`reactions/${mid}`]: null, [`picks/${mid}`]: null };
+    if (S.current === mid) up.current = null;
+    backend.update(up); closeM("resultModal"); toast("기록을 지웠어요");
+  }
+});
+function confetti(){
+  const em = ["⭐","🌙","✨","🎉","🎈","💫"];
+  for (let i=0;i<40;i++){ const s = document.createElement("div"); s.className = "confetti"; s.textContent = em[i%em.length];
+    s.style.left = Math.random()*100+"vw"; s.style.animationDuration = (2.5+Math.random()*2.5)+"s"; s.style.animationDelay = Math.random()*1.2+"s";
+    document.body.appendChild(s); setTimeout(() => s.remove(), 6500); }
+}
+
+// ---------- 선생님 ----------
+function renderTeacherBar(){
+  const bar = $("#teacherBar"); bar.classList.toggle("on", isTeacher); $("#teacherBtn").style.display = isTeacher ? "none" : "";
+  if (!isTeacher){ bar.innerHTML = ""; return; }
+  const m = roomM(); let h = `<b>👩‍🏫 선생님</b><button class="tbtn" data-t="qr">📱 QR 코드</button>`;
+  if (S.roomMid && m){
+    if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button>`;
+  } else h += `<button class="tbtn primary" data-t="new">➕ 새 회의 만들기</button>`;
+  h += `<button class="tbtn" data-t="lock">잠그기</button>`;
+  bar.innerHTML = h;
+}
+$("#teacherBar").addEventListener("click", e => {
+  const b = e.target.closest("[data-t]"); if (!b) return;
+  const t = b.dataset.t;
+  if (t === "qr") showQR();
+  if (t === "new") openNew();
+  if (t === "finish") openFinish();
+  if (t === "lock"){ isTeacher = false; store.del("cm-teacher-"+CLASS); renderTeacherBar(); renderLobby(); renderRoom(); }
+});
+$("#teacherBtn").addEventListener("click", () => { $("#pinInput").value=""; $("#pinErr").textContent=""; openM("pinModal"); setTimeout(()=>$("#pinInput").focus(),60); });
+$("#pinForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if ($("#pinInput").value === String(CFG.teacherPin)){ isTeacher = true; store.set("cm-teacher-"+CLASS,"1"); closeM("pinModal"); toast("선생님 메뉴가 열렸어요"); renderTeacherBar(); renderLobby(); renderRoom(); }
+  else $("#pinErr").textContent = "비밀번호가 맞지 않아요.";
+});
+
+// 새 회의
+$("#presets").innerHTML = TEMPLATES.map((t,i) => `<button type="button" class="preset" data-i="${i}">${esc(t.label)}</button>`).join("");
+function applyType(){
+  const t = $("#nType").value;
+  $("#nCustomWrap").style.display = t === "custom" ? "" : "none";
+  $("#nQWrap").style.display = t === "none" ? "none" : "";
+  $("#nPickWrap").style.display = t === "none" ? "none" : "";
+  if (t !== "none" && (!$("#nQ").value || Object.values(TYPES).some(x => x.q === $("#nQ").value))) $("#nQ").value = TYPES[t].q;
+}
+$("#nType").addEventListener("change", applyType);
+$("#presets").addEventListener("click", e => {
+  const b = e.target.closest(".preset"); if (!b) return; const t = TEMPLATES[+b.dataset.i];
+  $("#nTopic").value = t.topic; $("#nDesc").value = t.desc; $("#nType").value = t.type; $("#nQ").value = "";
+  if (t.picks) $("#nPicks").value = String(t.picks); $("#nDec").value = String(t.dec); applyType();
+});
+function openNew(){
+  if (currentOpen()){ toast("진행 중인 회의를 먼저 끝내 주세요"); return; }
+  $("#newForm").reset(); $("#newErr").textContent = ""; applyType(); openM("newModal"); setTimeout(()=>$("#nTopic").focus(),60);
+}
+$("#newForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const topic = $("#nTopic").value.trim(); if (!topic){ $("#newErr").textContent = "회의 주제를 적어 주세요."; return; }
+  const type = $("#nType").value;
+  let options = type === "custom" ? $("#nCustom").value.split(/[,，]/).map(s => s.trim()).filter(Boolean).slice(0,10) : TYPES[type].options.slice();
+  if (type === "custom" && options.length < 2){ $("#newErr").textContent = "선택지를 쉼표로 2개 이상 적어 주세요."; return; }
+  const mt = { topic, desc: $("#nDesc").value.trim(), type, options, optQuestion: type === "none" ? "" : ($("#nQ").value.trim() || TYPES[type].q),
+    maxPicks: +$("#nPicks").value, maxDecisions: +$("#nDec").value, status: "open", createdAt: backend.now() };
+  const key = backend.push("meetings", mt);
+  backend.set("current", key);
+  closeM("newModal"); S.dismissed = null; toast("회의를 시작했어요! QR 코드로 아이들을 불러 주세요");
+});
+
+// 결정하기
+let finSel = new Map();
+function suggest(id){
+  const m = roomM(), opts = optsOf(m); if (!opts.length) return [];
+  const used = new Set(); finSel.forEach((s,k) => { if (k !== id) s.forEach(p => used.add(p)); });
+  const c = optCounts(id, opts.length); const order = opts.map((_,k)=>k).sort((a,b) => c[b]-c[a] || a-b);
+  const pick = order.find(k => !used.has(k)); return [pick !== undefined ? pick : order[0]];
+}
+function openFinish(){
+  const m = roomM(); const { ranked } = computed();
+  if (!ranked.length){ toast("아직 👍를 받은 의견이 없어요"); return; }
+  finSel = new Map(); finSel.set(ranked[0].id, new Set(suggest(ranked[0].id)));
+  const max = m.maxDecisions || 3;
+  $("#finGuide").textContent = optsOf(m).length
+    ? `결정할 의견을 최대 ${max}개 고르세요. ${m.optQuestion ? m.optQuestion.replace(/^\S+\s/,"") + " — " : ""}아이들이 가장 많이 고른 것으로 미리 채워 두었고, 눌러서 바꿀 수 있어요.`
+    : `결정할 의견을 최대 ${max}개 고르세요.`;
+  renderFin(); openM("finModal");
+}
+function renderFin(){
+  const m = roomM(), opts = optsOf(m); const { ranked } = computed();
+  $("#finList").innerHTML = ranked.map((x,i) => {
+    const sel = finSel.has(x.id), ps = finSel.get(x.id) || new Set(), c = optCounts(x.id, opts.length);
+    return `<div class="fin-item${sel?" sel":""}" data-id="${esc(x.id)}"><label class="fin-top"><input type="checkbox" ${sel?"checked":""}>
+      ${i<3?MEDALS[i]:(i+1)+"위"} ${esc(x.text)} <span style="color:var(--muted);font-weight:400;font-size:13px">👍${x.likes}</span></label>
+      ${opts.length ? `<div class="fin-opts">${opts.map((o,k) => `<button class="fchip${ps.has(k)?" on":""}" data-k="${k}">${esc(o)} (${c[k]})</button>`).join("")}</div>` : ""}</div>`;
+  }).join("");
+  const seen = {}, dup = new Set(); finSel.forEach(s => s.forEach(k => { if (seen[k]) dup.add(k); seen[k] = 1; }));
+  const w = $("#finWarn");
+  if (dup.size && m.type !== "custom"){ w.style.display = "block"; w.textContent = `⚠️ ${[...dup].map(k=>opts[k]).join(", ")}에 결정이 겹쳐요. 괜찮다면 그대로 발표해도 돼요.`; }
+  else w.style.display = "none";
+  $("#finErr").textContent = "";
+}
+$("#finList").addEventListener("click", e => {
+  const item = e.target.closest(".fin-item"); if (!item) return; const id = item.dataset.id, m = roomM();
+  if (e.target.matches('input[type="checkbox"]')){
+    if (e.target.checked){
+      if (finSel.size >= (m.maxDecisions || 3)){ e.target.checked = false; toast(`최대 ${m.maxDecisions || 3}개까지 고를 수 있어요`); return; }
+      finSel.set(id, new Set(suggest(id)));
+    } else finSel.delete(id);
+    renderFin(); return;
+  }
+  const chip = e.target.closest(".fchip");
+  if (chip){ const k = +chip.dataset.k, s = finSel.get(id); if (!s) return;
+    if (s.has(k)){ if (s.size > 1) s.delete(k); else toast("하나 이상 골라 주세요"); } else s.add(k); renderFin(); }
+});
+$("#finConfirm").addEventListener("click", () => {
+  if (!finSel.size){ $("#finErr").textContent = "결정할 의견을 하나 이상 골라 주세요."; return; }
+  const mid = S.roomMid, m = roomM(), opts = optsOf(m); const { ranked } = computed();
+  const result = ranked.filter(x => finSel.has(x.id)).map(x => ({ text:x.text, likes:x.likes, dislikes:x.dislikes,
+    picks: [...finSel.get(x.id)].sort((a,b)=>a-b).map(k => opts[k]) }));
+  const top = ranked.map(x => ({ text:x.text, likes:x.likes, dislikes:x.dislikes }));
+  const up = { [`meetings/${mid}/status`]: "closed", [`meetings/${mid}/result`]: result, [`meetings/${mid}/top`]: top, [`meetings/${mid}/closedAt`]: backend.now() };
+  if (S.current === mid) up.current = null;
+  backend.update(up); closeM("finModal");
+});
+
+// QR
+function studentURL(){ return location.origin + location.pathname + (CLASS !== (CFG.classId || "myclass") ? "?class=" + CLASS : ""); }
+async function showQR(){
+  const url = studentURL(); $("#qrUrl").textContent = url; const box = $("#qrBox"); box.textContent = "QR 만드는 중…"; openM("qrModal");
+  try {
+    if (!window.QRCode) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js");
+    box.innerHTML = ""; new QRCode(box, { text:url, width:300, height:300, correctLevel: QRCode.CorrectLevel.M });
+  } catch(e){ box.textContent = "QR을 불러오지 못했어요. 아래 주소를 사용해 주세요."; }
+}
+$("#qrCopy").addEventListener("click", async () => { try { await navigator.clipboard.writeText(studentURL()); toast("링크를 복사했어요!"); } catch(e){ prompt("이 링크를 복사하세요", studentURL()); } });
+$("#qrPrint").addEventListener("click", () => window.print());
+
+// 이름
+function setMe(){ const c = $("#meChip"); c.style.display = myName ? "" : "none"; c.textContent = "🙂 " + myName; }
+$("#joinForm").addEventListener("submit", e => {
+  e.preventDefault(); const v = $("#nameInput").value.trim().replace(/\s+/g," ");
+  if (v.length < 2){ $("#joinErr").textContent = "번호와 이름을 적어 주세요."; return; }
+  myName = v.slice(0,12); store.set("cm-name-"+CLASS, myName); closeM("joinModal"); setMe(); renderRoom();
+});
+$("#joinCancel").addEventListener("click", () => closeM("joinModal"));
+$("#meChip").addEventListener("click", () => { $("#nameInput").value = myName; $("#joinErr").textContent = ""; openM("joinModal"); });
+
+// ---------- 시작 ----------
+async function start(){
+  setMe(); renderLobby(); renderTeacherBar();
+  const chip = $("#modeChip");
+  try {
+    if (CFG.firebase && CFG.firebase.databaseURL){ backend = await firebaseBackend(); chip.textContent = "🟢 실시간 연결됨"; chip.className = "chip live"; }
+    else { backend = localBackend(); chip.textContent = "🧪 체험 모드 (이 기기에서만)"; chip.className = "chip demo"; }
+  } catch(err){
+    console.error(err); backend = localBackend(); chip.textContent = "⚠️ 연결 실패 · 체험 모드"; chip.className = "chip demo";
+    toast("실시간 서버에 연결하지 못했어요. config.js를 확인해 주세요.");
+  }
+  let gotM = false, gotC = false;
+  const t = setTimeout(() => { if (!S.loaded){ S.loaded = true; sync(); toast("불러오기가 늦어지고 있어요. 인터넷 연결을 확인해 주세요."); } }, 10000);
+  const ready = () => { if (gotM && gotC && !S.loaded){ S.loaded = true; clearTimeout(t); } sync(); };
+  backend.watch("meetings", v => { S.meetings = v || {}; gotM = true; ready(); });
+  backend.watch("current", v => { S.current = v || null; gotC = true; ready(); });
+}
+start();
+})();
+</script>
+</body>
+</html>
