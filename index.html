@@ -71,6 +71,8 @@ button.chip{cursor:pointer}
 .topicbar .tt-desc{font-size:14px;opacity:.85}
 .closedbar{display:none;align-items:center;gap:8px;background:#fff1c2;color:#5a4300;border-radius:12px;padding:8px 12px;margin-bottom:10px;font-weight:700}
 .closedbar.on{display:flex}
+.pausebar{display:none;align-items:center;gap:8px;background:#ffe0e0;color:#a12a2a;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-weight:700;font-size:16px}
+.pausebar.on{display:flex}
 .closedbar button{background:#5a4300;color:#fff1c2;border-radius:10px;padding:6px 12px;font-weight:700}
 .tabs{display:none;gap:6px;margin-bottom:8px}
 .tabs button{flex:1;background:#ffffff22;color:#fff;border-radius:12px;padding:10px;font-size:16px}
@@ -227,6 +229,7 @@ button.chip{cursor:pointer}
       </div>
     </div>
     <div class="closedbar" id="closedBar">🌙 이 회의는 끝났어요. <span class="spacer"></span><button id="viewResultBtn">📋 결과 보기</button></div>
+    <div class="pausebar" id="pauseBar">⏸️ 선생님이 잠시 채팅을 멈췄어요. 선생님 말씀에 집중해 주세요! (👍👎와 투표는 할 수 있어요)</div>
     <div class="tabs">
       <button class="on" data-tab="chat">💬 채팅</button>
       <button data-tab="rank">🏆 순위 · 투표</button>
@@ -548,6 +551,8 @@ function renderRoom(){
   const closed = m.status !== "open", opts = optsOf(m);
   $("#roomTopic").textContent = m.topic; $("#roomDesc").textContent = m.desc || "";
   $("#closedBar").classList.toggle("on", closed);
+  const paused = !!m.paused && !closed;
+  $("#pauseBar").classList.toggle("on", paused);
   const { msgs, ranked } = computed(); const rankMap = new Map(ranked.map((x,i) => [x.id, i+1]));
   // 채팅
   const list = $("#chat"); const near = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
@@ -585,9 +590,9 @@ function renderRoom(){
       <div class="rtext">${esc(x.text)}</div><div class="rscore">👍${x.likes} 👎${x.dislikes}</div></div>${optHTML}</div>`;
   }).join("");
   // 입력창
-  const ready = !!myName && !closed;
+  const ready = !!myName && !closed && (!paused || isTeacher);
   $("#msgInput").disabled = !ready; $("#sendBtn").disabled = !ready;
-  $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙" : (myName ? "내 의견을 적어 보세요" : "이름을 먼저 입력해 주세요");
+  $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙" : paused && !isTeacher ? "⏸️ 지금은 채팅이 멈춰 있어요" : (myName ? (paused ? "채팅 멈춤 중 · 선생님만 쓸 수 있어요" : "내 의견을 적어 보세요") : "이름을 먼저 입력해 주세요");
   // 종료 순간
   if (closed && S.prevStatus === "open"){ resultFromArchive = false; fillResult(S.roomMid, false); openM("resultModal"); confetti(); }
   S.prevStatus = m.status;
@@ -621,6 +626,7 @@ $("#rank").addEventListener("click", e => {
 });
 $("#composer").addEventListener("submit", e => {
   e.preventDefault(); const m = roomM(); if (!m || m.status !== "open" || !myName) return;
+  if (m.paused && !isTeacher){ toast("지금은 채팅이 멈춰 있어요"); return; }
   const inp = $("#msgInput"), text = inp.value.trim().replace(/\s+/g," ").slice(0,60); if (!text) return;
   if (Date.now() - lastSend < 2500){ toast("조금만 천천히 보내 주세요 🙂"); return; }
   lastSend = Date.now(); justSent = true;
@@ -677,7 +683,7 @@ $("#resBtns").addEventListener("click", e => {
   if (!isTeacher || !m) return;
   if (b.dataset.r === "reopen"){
     if (currentOpen() && S.current !== mid){ toast("진행 중인 회의를 먼저 끝내 주세요"); return; }
-    backend.update({ [`meetings/${mid}/status`]: "open", [`meetings/${mid}/result`]: null, [`meetings/${mid}/top`]: null, current: mid });
+    backend.update({ [`meetings/${mid}/status`]: "open", [`meetings/${mid}/paused`]: null, [`meetings/${mid}/result`]: null, [`meetings/${mid}/top`]: null, current: mid });
     closeM("resultModal"); S.dismissed = null; enterRoom(mid); return;
   }
   if (b.dataset.r === "delete"){
@@ -700,7 +706,7 @@ function renderTeacherBar(){
   if (!isTeacher){ bar.innerHTML = ""; return; }
   const m = roomM(); let h = `<b>👩‍🏫 선생님</b><button class="tbtn" data-t="qr">📱 QR 코드</button>`;
   if (S.roomMid && m){
-    if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button><button class="tbtn" data-t="resetRoom">🧹 이 회의 처음부터 다시</button>`;
+    if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button><button class="tbtn" data-t="pause">${m.paused ? "▶️ 채팅 다시 열기" : "⏸️ 채팅 잠시 멈추기"}</button><button class="tbtn" data-t="resetRoom">🧹 이 회의 처음부터 다시</button>`;
   } else h += `<button class="tbtn primary" data-t="new">➕ 새 회의 만들기</button><button class="tbtn" data-t="resetAll" style="color:#c0392b">🗑️ 전체 초기화</button>`;
   h += `<button class="tbtn" data-t="lock">잠그기</button>`;
   bar.innerHTML = h;
@@ -711,6 +717,11 @@ $("#teacherBar").addEventListener("click", e => {
   if (t === "qr") showQR();
   if (t === "new") openNew();
   if (t === "finish") openFinish();
+  if (t === "pause"){
+    const m = roomM(), mid = S.roomMid; if (!m || !mid) return;
+    backend.set(`meetings/${mid}/paused`, m.paused ? null : true);
+    toast(m.paused ? "▶️ 채팅을 다시 열었어요" : "⏸️ 채팅을 멈췄어요");
+  }
   if (t === "resetRoom"){
     const m = roomM(), mid = S.roomMid; if (!m || !mid) return;
     if (!confirm(`'${m.topic}' 회의의 채팅, 👍👎, 시간 투표를 모두 지우고 처음부터 다시 할까요?\n(주제는 그대로 남아요. 되돌릴 수 없어요.)`)) return;
