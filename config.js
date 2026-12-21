@@ -15,7 +15,15 @@ window.CLASS_CONFIG = {
 
   // Firebase 설정: 콘솔에서 복사한 firebaseConfig 내용을 붙여넣으세요.
   // null 이면 "체험 모드"(이 기기 안에서만 동작)로 열립니다.
-  firebase: null
+  firebase: {
+    apiKey: "AIzaSyDhhqXBgxdSzHCoRieieOICkInFSDiOEeY",
+    authDomain: "seonbu-class53.firebaseapp.com",
+    databaseURL: "https://seonbu-class53-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId: "seonbu-class53",
+    storageBucket: "seonbu-class53.firebasestorage.app",
+    messagingSenderId: "64314263912",
+    appId: "1:64314263912:web:1084a7b565c1f905fa6edd"
+  }
 
   /* 붙여넣기 예시)
   firebase: {
