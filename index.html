@@ -131,6 +131,7 @@ button.chip{cursor:pointer}
 .rnum{font-family:"Jua",sans-serif;font-size:22px;color:var(--muted);width:28px;text-align:center}
 .rtext{flex:1;font-size:17px;font-weight:700;line-height:1.4;word-break:break-word}
 .rscore{font-size:13px;color:var(--muted);white-space:nowrap}
+.rdel{background:#ffeaea;color:#c0392b;border-radius:8px;padding:3px 8px;font-size:12px;font-weight:700;margin-left:4px}
 .plabel{font-size:13px;color:var(--muted);margin:10px 0 6px}
 .opts{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:5px}
 .pbtn{position:relative;overflow:hidden;background:#f3f4fa;border:2px solid transparent;border-radius:12px;padding:7px 2px 6px;font-size:14px;color:var(--ink);display:flex;flex-direction:column;align-items:center;gap:2px;min-height:52px}
@@ -379,7 +380,7 @@ button.chip{cursor:pointer}
 
 <script>
 (() => {
-const APP_VERSION = 7; // 새로 올릴 때마다 숫자를 올리면 학생 화면이 자동으로 새로고침돼요
+const APP_VERSION = 8; // 새로 올릴 때마다 숫자를 올리면 학생 화면이 자동으로 새로고침돼요
 const CFG = Object.assign({ className:"우리 반", classId:"myclass", teacherPin:"1234", firebase:null }, window.CLASS_CONFIG || {});
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -619,7 +620,7 @@ $("#lobby").addEventListener("click", e => {
 // ---------- 회의방 계산 ----------
 function computed(){
   const msgs = Object.entries(S.msgs || {}).filter(([,m]) => m && typeof m.text === "string")
-    .map(([id,m]) => ({ id, text:m.text, name:m.name || "익명", uid:m.uid, teacher: m.teacher === true }))
+    .map(([id,m]) => ({ id, text:m.text, name:m.name || "익명", uid:m.uid, teacher: m.teacher === true, hidden: m.hidden === true }))
     .sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
   msgs.forEach(m => {
     const r = S.reactions[m.id] || {}; m.likes = 0; m.dislikes = 0;
@@ -655,7 +656,8 @@ function renderRoom(){
   $("#pauseBar").classList.toggle("on", paused);
   if (paused) $("#pauseMsg").innerHTML = MODE_MSG[md] || "";
   $("#unpauseBtn").style.display = isTeacher ? "" : "none";
-  const { msgs, ranked } = computed(); const rankMap = new Map(ranked.map((x,i) => [x.id, i+1]));
+  const { msgs: allMsgs, ranked } = computed(); const rankMap = new Map(ranked.map((x,i) => [x.id, i+1]));
+  const msgs = allMsgs.filter(x => !x.hidden);  // 채팅에서 지운 글은 순위에만 남아요
   // 채팅
   const list = $("#chat"); const near = list.scrollHeight - list.scrollTop - list.clientHeight < 120;
   const ids = new Set(msgs.map(x => x.id)); let added = false;
@@ -689,7 +691,7 @@ function renderRoom(){
         `</div><div class="ptop">${best.length ? `👑 가장 많이 고른 것: <b>${esc(best.map(k=>opts[k]).join(", "))}</b> (${max}명) · 총 ${total}표` : "아직 투표가 없어요"}</div>`;
     }
     return `<div class="ritem r${i+1}"><div class="rhead">${i<3?`<span class="medal">${MEDALS[i]}</span>`:`<span class="rnum">${i+1}</span>`}
-      <div class="rtext">${esc(x.text)}</div><div class="rscore">👍${x.likes} 👎${x.dislikes}</div></div>${optHTML}</div>`;
+      <div class="rtext">${esc(x.text)}</div><div class="rscore">👍${x.likes} 👎${x.dislikes}${isTeacher && !closed ? `<button class="rdel" data-rdel="${esc(x.id)}">순위에서 빼기</button>` : ""}</div></div>${optHTML}</div>`;
   }).join("");
   renderWarn();
   // 종료 순간
@@ -714,8 +716,8 @@ $("#chat").addEventListener("click", e => {
     toast(`⚠️ ${x.name} 학생에게 2분 경고를 줬어요`); return;
   }
   if (b.dataset.act === "del"){
-    if (!isTeacher || !confirm("이 메시지를 삭제할까요?")) return;
-    backend.update({ [`msgs/${mid}/${id}`]: null, [`reactions/${mid}/${id}`]: null, [`picks/${mid}/${id}`]: null }); return;
+    if (!isTeacher || !confirm("이 메시지를 채팅에서 지울까요?\n(받은 👍👎와 인기 순위는 그대로 남아요)")) return;
+    backend.set(`msgs/${mid}/${id}/hidden`, true); toast("채팅에서 지웠어요 · 순위는 그대로예요"); return;
   }
   if (m.status !== "open") return;
   if (!can(m, "react")){ toast("지금은 좋아요·싫어요를 누를 수 없어요"); return; }
@@ -726,6 +728,12 @@ $("#chat").addEventListener("click", e => {
   backend.set(`reactions/${mid}/${id}/${uid}`, x.my === val ? null : val);
 });
 $("#rank").addEventListener("click", e => {
+  const rd = e.target.closest("[data-rdel]");
+  if (rd){
+    const id = rd.dataset.rdel, mid = S.roomMid, x = computed().msgs.find(v => v.id === id);
+    if (!isTeacher || !x || !confirm(`'${x.text}'\n이 의견을 순위와 채팅에서 완전히 지울까요? 되돌릴 수 없어요.`)) return;
+    backend.update({ [`msgs/${mid}/${id}`]: null, [`reactions/${mid}/${id}`]: null, [`picks/${mid}/${id}`]: null }); toast("순위에서 뺐어요"); return;
+  }
   const b = e.target.closest(".pbtn"); const m = roomM(); if (!b || !m || !can(m, "pick")) return;
   if (!myName){ openM("joinModal"); return; }
   const id = b.dataset.id, k = +b.dataset.k, mine = myPicks(id), max = m.maxPicks || 1, mid = S.roomMid;
@@ -822,7 +830,7 @@ function renderTeacherBar(){
   const m = roomM(); let h = `<b>👩‍🏫 선생님</b><button class="tbtn" data-t="qr">📱 QR 코드</button>`;
   if (S.roomMid && m){
     if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button><div class="stage"><span>진행 단계</span>${[["all","💬 모두 가능"],["react","👍 좋아요·싫어요만"]].concat(optsOf(m).length ? [["time","🗳️ 투표만"]] : []).concat([["lock","🔒 모두 잠금"]])
-      .map(([k,l]) => `<button class="${modeOf(m)===k?"on":""}${k==="lock"?" lock":""}" data-t="mode" data-m="${k}">${l}</button>`).join("")}</div><button class="tbtn" data-t="resetRoom">🧹 이 회의 처음부터 다시</button>`;
+      .map(([k,l]) => `<button class="${modeOf(m)===k?"on":""}${k==="lock"?" lock":""}" data-t="mode" data-m="${k}">${l}</button>`).join("")}</div><button class="tbtn" data-t="clearChat">🧽 채팅만 지우기 (순위 유지)</button><button class="tbtn" data-t="resetRoom">🧹 이 회의 처음부터 다시</button>`;
   } else h += `<button class="tbtn primary" data-t="new">➕ 새 회의 만들기</button><button class="tbtn" data-t="resetAll" style="color:#c0392b">🗑️ 전체 초기화</button>`;
   h += `<button class="tbtn" data-t="lock">👩‍🏫 선생님 메뉴 닫기</button>`;
   bar.innerHTML = h;
@@ -834,6 +842,14 @@ $("#teacherBar").addEventListener("click", e => {
   if (t === "new") openNew();
   if (t === "finish") openFinish();
   if (t === "mode") setMode(b.dataset.m);
+  if (t === "clearChat"){
+    const mid = S.roomMid; if (!mid) return;
+    const ids = computed().msgs.filter(x => !x.hidden).map(x => x.id);
+    if (!ids.length){ toast("지울 채팅이 없어요"); return; }
+    if (!confirm("채팅 화면을 깨끗하게 지울까요?\n인기 순위, 👍👎 수, 시간 투표는 그대로 남아요.")) return;
+    const up = {}; ids.forEach(id => { up[`msgs/${mid}/${id}/hidden`] = true; });
+    backend.update(up); toast("🧽 채팅을 지웠어요 · 순위는 그대로예요");
+  }
   if (t === "resetRoom"){
     const m = roomM(), mid = S.roomMid; if (!m || !mid) return;
     if (!confirm(`'${m.topic}' 회의의 채팅, 👍👎, 시간 투표를 모두 지우고 처음부터 다시 할까요?\n(주제는 그대로 남아요. 되돌릴 수 없어요.)`)) return;
