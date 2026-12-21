@@ -75,6 +75,11 @@ button.chip{cursor:pointer}
 .pausebar.on{display:flex}
 .pausebar button{margin-left:auto;background:#a12a2a;color:#fff;border-radius:10px;padding:8px 14px;font-weight:700;font-size:15px}
 .tbtn.locked{background:#c0392b;color:#fff}
+.stage{display:flex;gap:0;border-radius:12px;overflow:hidden;border:2px solid #3b2f00}
+.stage span{background:#3b2f00;color:var(--moon);padding:8px 10px;font-weight:700;font-size:14px;white-space:nowrap}
+.stage button{background:#fff;color:#3b2f00;padding:8px 10px;font-weight:700;font-size:14px;border-left:1px solid #e8d9a0}
+.stage button.on{background:#6c8cff;color:#fff}
+.stage button.on.lock{background:#c0392b}
 .closedbar button{background:#5a4300;color:#fff1c2;border-radius:10px;padding:6px 12px;font-weight:700}
 .tabs{display:none;gap:6px;margin-bottom:8px}
 .tabs button{flex:1;background:#ffffff22;color:#fff;border-radius:12px;padding:10px;font-size:16px}
@@ -231,7 +236,7 @@ button.chip{cursor:pointer}
       </div>
     </div>
     <div class="closedbar" id="closedBar">🌙 이 회의는 끝났어요. <span class="spacer"></span><button id="viewResultBtn">📋 결과 보기</button></div>
-    <div class="pausebar" id="pauseBar"><span>🔒 선생님이 잠시 채팅을 잠갔어요. 선생님 말씀에 집중해 주세요! (👍👎와 투표는 할 수 있어요)</span><button id="unpauseBtn" style="display:none">🔓 채팅 풀기</button></div>
+    <div class="pausebar" id="pauseBar"><span id="pauseMsg"></span><button id="unpauseBtn" style="display:none">💬 모두 풀기</button></div>
     <div class="tabs">
       <button class="on" data-tab="chat">💬 채팅</button>
       <button data-tab="rank">🏆 순위 · 투표</button>
@@ -456,6 +461,21 @@ const meeting = mid => (mid && S.meetings[mid]) || null;
 const roomM = () => meeting(S.roomMid);
 const currentOpen = () => { const m = meeting(S.current); return m && m.status === "open" ? m : null; };
 const optsOf = m => toArr(m && m.options);
+// 진행 단계: all=모두 가능, react=👍👎만, time=추가 투표만, lock=모두 잠금
+const modeOf = m => (m && (m.mode || (m.paused ? "react" : "all"))) || "all";
+const can = (m, what) => {
+  if (!m || m.status !== "open") return false;
+  const md = modeOf(m);
+  if (what === "chat") return md === "all";
+  if (what === "react") return md === "all" || md === "react";
+  if (what === "pick") return md === "all" || md === "time";
+  return false;
+};
+const MODE_MSG = {
+  react: "👍 지금은 <b>좋아요·싫어요만</b> 누를 수 있어요. 마음에 드는 의견을 골라 주세요!",
+  time: "🗳️ 지금은 오른쪽 <b>투표만</b> 할 수 있어요. 인기 의견마다 원하는 것을 골라 주세요!",
+  lock: "🔒 선생님이 잠시 모두 잠갔어요. 선생님 말씀에 집중해 주세요!"
+};
 
 // ---------- 화면 전환 ----------
 function showView(v){ $("#lobby").classList.toggle("on", v === "lobby"); $("#room").classList.toggle("on", v === "room"); }
@@ -553,8 +573,10 @@ function renderRoom(){
   const closed = m.status !== "open", opts = optsOf(m);
   $("#roomTopic").textContent = m.topic; $("#roomDesc").textContent = m.desc || "";
   $("#closedBar").classList.toggle("on", closed);
-  const paused = !!m.paused && !closed;
+  const md = modeOf(m), paused = !closed && md !== "all";
+  const canReact = can(m, "react"), canPick = can(m, "pick");
   $("#pauseBar").classList.toggle("on", paused);
+  if (paused) $("#pauseMsg").innerHTML = MODE_MSG[md] || "";
   $("#unpauseBtn").style.display = isTeacher ? "" : "none";
   const { msgs, ranked } = computed(); const rankMap = new Map(ranked.map((x,i) => [x.id, i+1]));
   // 채팅
@@ -566,7 +588,7 @@ function renderRoom(){
     el.querySelector(".lc").textContent = x.likes; el.querySelector(".dc").textContent = x.dislikes;
     const lb = el.querySelector(".like"), db = el.querySelector(".dislike");
     lb.classList.toggle("on", x.my === 1); db.classList.toggle("on", x.my === -1);
-    lb.disabled = db.disabled = x.uid === uid || closed;
+    lb.disabled = db.disabled = x.uid === uid || !canReact;
     const r = rankMap.get(x.id), bd = el.querySelector(".badge");
     if (r){ bd.style.display = ""; bd.textContent = (MEDALS[r-1] || "⭐") + " " + r + "위"; el.classList.add("ranked"); }
     else { bd.style.display = "none"; el.classList.remove("ranked"); }
@@ -585,7 +607,7 @@ function renderRoom(){
       const c = optCounts(x.id, opts.length), mine = myPicks(x.id), max = Math.max(0, ...c), total = c.reduce((a,b)=>a+b,0);
       const best = max > 0 ? opts.map((_,k)=>k).filter(k => c[k] === max) : [];
       optHTML = `<div class="plabel">${esc(m.optQuestion || "🗳️ 어떤 게 좋을까요?")}</div><div class="opts">` +
-        opts.map((o,k) => `<button class="pbtn${mine.includes(k)?" mine":""}${best.includes(k)?" top":""}" data-id="${esc(x.id)}" data-k="${k}" ${closed?"disabled":""}>
+        opts.map((o,k) => `<button class="pbtn${mine.includes(k)?" mine":""}${best.includes(k)?" top":""}" data-id="${esc(x.id)}" data-k="${k}" ${canPick?"":"disabled"}>
           <span class="fill" style="height:${max?Math.round(c[k]/max*100):0}%"></span><span>${esc(o)}</span><span class="cnt">${c[k]}명</span></button>`).join("") +
         `</div><div class="ptop">${best.length ? `👑 가장 많이 고른 것: <b>${esc(best.map(k=>opts[k]).join(", "))}</b> (${max}명) · 총 ${total}표` : "아직 투표가 없어요"}</div>`;
     }
@@ -595,7 +617,7 @@ function renderRoom(){
   // 입력창
   const ready = !!myName && !closed && !paused;
   $("#msgInput").disabled = !ready; $("#sendBtn").disabled = !ready;
-  $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙" : paused ? "🔒 지금은 채팅이 잠겨 있어요" : (myName ? "내 의견을 적어 보세요" : "이름을 먼저 입력해 주세요");
+  $("#msgInput").placeholder = closed ? "회의가 끝났어요 🌙" : paused ? (md === "react" ? "👍 지금은 좋아요·싫어요만 누를 수 있어요" : md === "time" ? "🗳️ 지금은 투표만 할 수 있어요" : "🔒 지금은 잠겨 있어요") : (myName ? "내 의견을 적어 보세요" : "이름을 먼저 입력해 주세요");
   // 종료 순간
   if (closed && S.prevStatus === "open"){ resultFromArchive = false; fillResult(S.roomMid, false); openM("resultModal"); confetti(); }
   S.prevStatus = m.status;
@@ -611,13 +633,14 @@ $("#chat").addEventListener("click", e => {
     backend.update({ [`msgs/${mid}/${id}`]: null, [`reactions/${mid}/${id}`]: null, [`picks/${mid}/${id}`]: null }); return;
   }
   if (m.status !== "open") return;
+  if (!can(m, "react")){ toast("지금은 좋아요·싫어요를 누를 수 없어요"); return; }
   if (x.uid === uid){ toast("내 의견에는 투표할 수 없어요"); return; }
   if (!myName){ openM("joinModal"); return; }
   const val = b.dataset.act === "like" ? 1 : -1;
   backend.set(`reactions/${mid}/${id}/${uid}`, x.my === val ? null : val);
 });
 $("#rank").addEventListener("click", e => {
-  const b = e.target.closest(".pbtn"); const m = roomM(); if (!b || !m || m.status !== "open") return;
+  const b = e.target.closest(".pbtn"); const m = roomM(); if (!b || !m || !can(m, "pick")) return;
   if (!myName){ openM("joinModal"); return; }
   const id = b.dataset.id, k = +b.dataset.k, mine = myPicks(id), max = m.maxPicks || 1, mid = S.roomMid;
   if (mine.includes(k)){ backend.set(`picks/${mid}/${id}/${uid}/${k}`, null); return; }
@@ -629,7 +652,7 @@ $("#rank").addEventListener("click", e => {
 });
 $("#composer").addEventListener("submit", e => {
   e.preventDefault(); const m = roomM(); if (!m || m.status !== "open" || !myName) return;
-  if (m.paused){ toast("지금은 채팅이 잠겨 있어요"); return; }
+  if (!can(m, "chat")){ toast("지금은 채팅을 쓸 수 없어요"); return; }
   const inp = $("#msgInput"), text = inp.value.trim().replace(/\s+/g," ").slice(0,60); if (!text) return;
   if (Date.now() - lastSend < 2500){ toast("조금만 천천히 보내 주세요 🙂"); return; }
   lastSend = Date.now(); justSent = true;
@@ -637,7 +660,7 @@ $("#composer").addEventListener("submit", e => {
   inp.value = ""; inp.focus();
 });
 $("#homeBtn").addEventListener("click", leaveRoom);
-$("#unpauseBtn").addEventListener("click", () => { const m = roomM(); if (isTeacher && m && S.roomMid){ backend.set(`meetings/${S.roomMid}/paused`, null); toast("🔓 채팅을 다시 열었어요"); } });
+$("#unpauseBtn").addEventListener("click", () => { const m = roomM(); if (isTeacher && m && S.roomMid){ setMode("all"); } });
 $("#title").addEventListener("click", () => { if (S.roomMid) leaveRoom(); });
 $("#viewResultBtn").addEventListener("click", () => { resultFromArchive = false; fillResult(S.roomMid, false); openM("resultModal"); });
 document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
@@ -687,7 +710,7 @@ $("#resBtns").addEventListener("click", e => {
   if (!isTeacher || !m) return;
   if (b.dataset.r === "reopen"){
     if (currentOpen() && S.current !== mid){ toast("진행 중인 회의를 먼저 끝내 주세요"); return; }
-    backend.update({ [`meetings/${mid}/status`]: "open", [`meetings/${mid}/paused`]: null, [`meetings/${mid}/result`]: null, [`meetings/${mid}/top`]: null, current: mid });
+    backend.update({ [`meetings/${mid}/status`]: "open", [`meetings/${mid}/paused`]: null, [`meetings/${mid}/mode`]: null, [`meetings/${mid}/result`]: null, [`meetings/${mid}/top`]: null, current: mid });
     closeM("resultModal"); S.dismissed = null; enterRoom(mid); return;
   }
   if (b.dataset.r === "delete"){
@@ -710,7 +733,8 @@ function renderTeacherBar(){
   if (!isTeacher){ bar.innerHTML = ""; return; }
   const m = roomM(); let h = `<b>👩‍🏫 선생님</b><button class="tbtn" data-t="qr">📱 QR 코드</button>`;
   if (S.roomMid && m){
-    if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button><button class="tbtn${m.paused ? " locked" : ""}" data-t="pause">${m.paused ? "🔒 채팅 잠김 · 눌러서 풀기" : "🔓 채팅 열림 · 눌러서 잠그기"}</button><button class="tbtn" data-t="resetRoom">🧹 이 회의 처음부터 다시</button>`;
+    if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button><div class="stage"><span>진행 단계</span>${[["all","💬 모두 가능"],["react","👍 좋아요·싫어요만"]].concat(optsOf(m).length ? [["time","🗳️ 투표만"]] : []).concat([["lock","🔒 모두 잠금"]])
+      .map(([k,l]) => `<button class="${modeOf(m)===k?"on":""}${k==="lock"?" lock":""}" data-t="mode" data-m="${k}">${l}</button>`).join("")}</div><button class="tbtn" data-t="resetRoom">🧹 이 회의 처음부터 다시</button>`;
   } else h += `<button class="tbtn primary" data-t="new">➕ 새 회의 만들기</button><button class="tbtn" data-t="resetAll" style="color:#c0392b">🗑️ 전체 초기화</button>`;
   h += `<button class="tbtn" data-t="lock">👩‍🏫 선생님 메뉴 닫기</button>`;
   bar.innerHTML = h;
@@ -721,11 +745,7 @@ $("#teacherBar").addEventListener("click", e => {
   if (t === "qr") showQR();
   if (t === "new") openNew();
   if (t === "finish") openFinish();
-  if (t === "pause"){
-    const m = roomM(), mid = S.roomMid; if (!m || !mid) return;
-    backend.set(`meetings/${mid}/paused`, m.paused ? null : true);
-    toast(m.paused ? "🔓 채팅을 다시 열었어요" : "🔒 채팅을 잠갔어요");
-  }
+  if (t === "mode") setMode(b.dataset.m);
   if (t === "resetRoom"){
     const m = roomM(), mid = S.roomMid; if (!m || !mid) return;
     if (!confirm(`'${m.topic}' 회의의 채팅, 👍👎, 시간 투표를 모두 지우고 처음부터 다시 할까요?\n(주제는 그대로 남아요. 되돌릴 수 없어요.)`)) return;
@@ -747,6 +767,12 @@ $("#pinForm").addEventListener("submit", e => {
   if ($("#pinInput").value === String(CFG.teacherPin)){ isTeacher = true; store.set("cm-teacher-"+CLASS,"1"); closeM("pinModal"); toast("선생님 메뉴가 열렸어요"); renderTeacherBar(); renderLobby(); renderRoom(); }
   else $("#pinErr").textContent = "비밀번호가 맞지 않아요.";
 });
+
+function setMode(md){
+  const mid = S.roomMid; if (!isTeacher || !mid || !roomM()) return;
+  backend.update({ [`meetings/${mid}/mode`]: md === "all" ? null : md, [`meetings/${mid}/paused`]: null });
+  toast({ all:"💬 채팅·좋아요·투표 모두 열었어요", react:"👍 좋아요·싫어요만 누를 수 있게 했어요", time:"🗳️ 투표만 할 수 있게 했어요", lock:"🔒 모두 잠갔어요" }[md]);
+}
 
 // 새 회의
 $("#presets").innerHTML = TEMPLATES.map((t,i) => `<button type="button" class="preset" data-i="${i}">${esc(t.label)}</button>`).join("");
