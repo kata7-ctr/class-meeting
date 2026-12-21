@@ -700,8 +700,8 @@ function renderTeacherBar(){
   if (!isTeacher){ bar.innerHTML = ""; return; }
   const m = roomM(); let h = `<b>👩‍🏫 선생님</b><button class="tbtn" data-t="qr">📱 QR 코드</button>`;
   if (S.roomMid && m){
-    if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button>`;
-  } else h += `<button class="tbtn primary" data-t="new">➕ 새 회의 만들기</button>`;
+    if (m.status === "open") h += `<button class="tbtn primary" data-t="finish">✅ 회의 종료하고 결정하기</button><button class="tbtn" data-t="resetRoom">🧹 이 회의 처음부터 다시</button>`;
+  } else h += `<button class="tbtn primary" data-t="new">➕ 새 회의 만들기</button><button class="tbtn" data-t="resetAll" style="color:#c0392b">🗑️ 전체 초기화</button>`;
   h += `<button class="tbtn" data-t="lock">잠그기</button>`;
   bar.innerHTML = h;
 }
@@ -711,6 +711,19 @@ $("#teacherBar").addEventListener("click", e => {
   if (t === "qr") showQR();
   if (t === "new") openNew();
   if (t === "finish") openFinish();
+  if (t === "resetRoom"){
+    const m = roomM(), mid = S.roomMid; if (!m || !mid) return;
+    if (!confirm(`'${m.topic}' 회의의 채팅, 👍👎, 시간 투표를 모두 지우고 처음부터 다시 할까요?\n(주제는 그대로 남아요. 되돌릴 수 없어요.)`)) return;
+    backend.update({ [`msgs/${mid}`]: null, [`reactions/${mid}`]: null, [`picks/${mid}`]: null });
+    toast("🧹 깨끗하게 지웠어요. 처음부터 다시 시작해요!");
+  }
+  if (t === "resetAll"){
+    if (currentOpen()){ toast("진행 중인 회의를 먼저 끝내 주세요"); return; }
+    const ans = prompt("모든 회의 기록(결정 기록, 채팅, 투표)을 전부 지워요. 되돌릴 수 없어요.\n정말 지우려면 '초기화'라고 입력하세요.");
+    if (ans === null) return;
+    if (ans.trim() !== "초기화"){ toast("입력이 달라서 지우지 않았어요"); return; }
+    backend.set("", null); toast("🗑️ 모든 기록을 지웠어요");
+  }
   if (t === "lock"){ isTeacher = false; store.del("cm-teacher-"+CLASS); renderTeacherBar(); renderLobby(); renderRoom(); }
 });
 $("#teacherBtn").addEventListener("click", () => { $("#pinInput").value=""; $("#pinErr").textContent=""; openM("pinModal"); setTimeout(()=>$("#pinInput").focus(),60); });
