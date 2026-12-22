@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-<title>🌙 학급 토의방</title>
+<title>🌙 우리들끼리 회의방</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
 <script src="config.js"></script>
@@ -217,7 +217,7 @@ button.chip{cursor:pointer}
 <div class="app">
   <header>
     <span class="moon">🌙</span>
-    <h1 class="jua" id="title" title="처음 화면으로">학급 토의방</h1>
+    <h1 class="jua" id="title" title="처음 화면으로">우리들끼리 회의방</h1>
     <span class="chip" id="modeChip">연결 중…</span>
     <span class="spacer"></span>
     <button class="chip" id="meChip" style="display:none" title="이름 바꾸기"></button>
@@ -364,7 +364,7 @@ button.chip{cursor:pointer}
 <!-- QR -->
 <div class="overlay" id="qrModal">
   <div class="modal" style="text-align:center">
-    <h2 class="jua" id="qrTitle">📱 우리 반 토의방</h2>
+    <h2 class="jua" id="qrTitle">📱 우리들끼리 회의방</h2>
     <p>태블릿 카메라로 찍으면 바로 들어와요.<br>주소가 바뀌지 않아서 한 번 붙여 두면 계속 쓸 수 있어요.</p>
     <div class="qrbox" id="qrBox"></div>
     <div class="qrurl" id="qrUrl"></div>
@@ -380,7 +380,7 @@ button.chip{cursor:pointer}
 
 <script>
 (() => {
-const APP_VERSION = 8; // 새로 올릴 때마다 숫자를 올리면 학생 화면이 자동으로 새로고침돼요
+const APP_VERSION = 9; // 새로 올릴 때마다 숫자를 올리면 학생 화면이 자동으로 새로고침돼요
 const CFG = Object.assign({ className:"우리 반", classId:"myclass", teacherPin:"1234", firebase:null }, window.CLASS_CONFIG || {});
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -414,9 +414,10 @@ if (!uid){ uid = "u" + Math.random().toString(36).slice(2,10) + Date.now().toStr
 let myName = store.get("cm-name-"+CLASS) || "";
 let isTeacher = store.get("cm-teacher-"+CLASS) === "1";
 
-$("#title").textContent = CFG.className + " 토의방";
-document.title = "🌙 " + CFG.className + " 토의방";
-$("#qrTitle").textContent = "📱 " + CFG.className + " 토의방";
+const SITE_TITLE = CFG.title || "우리들끼리 회의방";
+$("#title").textContent = SITE_TITLE;
+document.title = "🌙 " + SITE_TITLE;
+$("#qrTitle").textContent = "📱 " + SITE_TITLE;
 
 function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove("on"),2200); }
 function openM(id){ $("#"+id).classList.add("on"); }
